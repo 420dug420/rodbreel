@@ -10,6 +10,7 @@ import { myCatches, leaderboard, ackWeighIn, release } from '../net/net.js';
 import { recordCatch } from '../records.js';
 import { drawFront } from '../players.js';
 import { menuBg } from '../ui.js';
+import { tip } from '../tutorial.js';
 import { lake } from '../lakemap.js';
 import { variantFor, hasArtFor, weighReady, drawCatchScene, drawWeighScene } from '../weighart.js';
 
@@ -21,6 +22,7 @@ const title = t => header(t, W / 2, 4, '#f0d060', 20);
 let C = null;
 export const caughtScreen = {
   enter({ fish, res }) {
+    tip('fish_landed');
     const c = res.catch; state.catches.push(c);
     C = { fish, c, rank: 0, t: 0, pick: null, sel: 0, note: '' }; window.__caught = (window.__caught || 0) + 1;
     C.variant = variantFor(c.lb, `${c.at}:${c.lb}`);

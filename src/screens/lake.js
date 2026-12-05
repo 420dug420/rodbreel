@@ -9,6 +9,7 @@ import { waterTemp } from '../shared/bite.js';
 import { weatherAt, spotFishNow } from '../shared/population.js';
 import { others, sendPresence, prune, connect } from '../net/net.js';
 import { topHud, speech, skyOverlay } from './hud.js';
+import { tip, maybeHint, drawRanger } from '../tutorial.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { hashStr, rng } from '../shared/rules.js';
@@ -52,6 +53,7 @@ function sonar(spot, b) {
 export const lakeScreen = {
   isGame: true,
   async enter() {
+    tip('lake_welcome'); tip('lake_drive'); tip('lake_cast');
     pause = pause || makePause(this, 'cast'); pause.open = false;
     if (loaded !== state.lakeId) {
       loaded = state.lakeId; lake.img = null; err = null;
@@ -65,6 +67,7 @@ export const lakeScreen = {
   temp() { return waterTemp(state.lakeId, this.spot(), state.localHour(), state.weather, state.tid); },
   inSlip() { const r = LAKES[state.lakeId].ret, b = state.boat; return b.x >= r[0] && b.y >= r[1] && b.x < r[0] + r[2] && b.y < r[1] + r[3]; },
   update() {
+    maybeHint();
     state.weather = weatherAt(state.tid, state.localHour());
     if (!lake.img) return;
     const b = state.boat;
@@ -132,6 +135,7 @@ export const lakeScreen = {
       text(s.name.slice(0, 11), 7, H - 15, UI.cream);
     }
     if (msgT > 0 && msg && !pause.open) speech(msg, 78, H - 54, W - 160);
+    drawRanger(40, 42, W - 80, 'lake');
     pause.draw();
   },
 };

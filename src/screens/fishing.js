@@ -25,6 +25,7 @@ const FADE = [0.55, 0.75, 0.95];
 const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
 import { drawLure, rowFor, LURE_ART, lureCentre } from '../lurewater.js';
 import { drawUwFish, uwReady, buildFor } from '../uwfish.js';
+import { tip, maybeHint, drawRanger } from '../tutorial.js';
 import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
 import { silhouette, streak, streakLen, girthFor, POSE, tintedFx } from '../shadows.js';
 // B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
@@ -512,6 +513,11 @@ export const fishingScreen = {
     if (S.fish && S.fish.att > 0 && S.frame % 12 === 0) pokeAt(S.fish.x, S.fish.d, 1);
     if (S.mode === 'fight' && S.F && S.F.run && S.frame % 8 === 0) { S.fx.add('trail', S.F.x, S.F.d); pokeAt(S.F.x, S.F.d, 3); }
     sendPresence('fishing');
+    // the Ranger's first-time tips, by what is happening
+    ({ aim: () => tip('fish_aim'), casting: () => tip('fish_casting'), nibble: () => tip('fish_nibble'), bite: () => tip('fish_bite'),
+       retrieve: () => { tip('fish_retrieve'); if (S.frame - S.lastPulse > 0 && S.frame % 240 === 0) { tip('fish_work'); tip('fish_fast'); } },
+       fight: () => { tip('fish_fight'); if (S.F && S.F.surf) tip('fish_surface'); } }[S.mode] || (() => {}))();
+    maybeHint();
     if (S.mode !== 'fight' && S.mode !== 'landing' && pause.update()) return;
     const lure = LURES[state.lureIdx];
     S.rodX = input.down.left ? -1 : input.down.right ? 1 : 0;      // A / D
@@ -759,6 +765,7 @@ export const fishingScreen = {
     if (['retrieve', 'nibble', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
     if (S.mode === 'bite') title('HOOK IT! PRESS S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
     if (S.msgT > 0 && S.msg) chip(S.msg, W / 2, 40, UI.hi, 'c');
+    if (!snapping) drawRanger(40, 42, W - 80, 'fish');
     pause.draw();
   },
 };
