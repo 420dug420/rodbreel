@@ -1,0 +1,6584 @@
+{
+  "version": 1,
+  "view": "rear",
+  "canvas": [
+    88,
+    56
+  ],
+  "bottom_center": [
+    44,
+    52
+  ],
+  "original_rear_canvas_offset": [
+    19,
+    4
+  ],
+  "atlas": "Angler-Motion-Atlas.png",
+  "columns": [
+    "ready",
+    "windup",
+    "release",
+    "crank_high",
+    "crank_low",
+    "upper_right",
+    "right",
+    "lower_right",
+    "down",
+    "upper_left",
+    "left",
+    "lower_left"
+  ],
+  "clips": {
+    "cast": {
+      "loop": false,
+      "frames": [
+        {
+          "pose": "ready",
+          "ms": 100
+        },
+        {
+          "pose": "windup",
+          "ms": 210
+        },
+        {
+          "pose": "release",
+          "ms": 100,
+          "event_on_enter": "line_release"
+        },
+        {
+          "pose": "crank_high",
+          "ms": 130
+        },
+        {
+          "pose": "ready",
+          "ms": 110
+        }
+      ]
+    },
+    "reel": {
+      "loop": true,
+      "frames": [
+        {
+          "pose": "crank_high",
+          "ms": 170
+        },
+        {
+          "pose": "crank_low",
+          "ms": 170
+        }
+      ]
+    },
+    "pull_up": {
+      "loop": false,
+      "frames": [
+        {
+          "pose": "down",
+          "ms": 90
+        },
+        {
+          "pose": "crank_high",
+          "ms": 100
+        },
+        {
+          "pose": "release",
+          "ms": 160
+        }
+      ]
+    },
+    "push_down": {
+      "loop": false,
+      "frames": [
+        {
+          "pose": "release",
+          "ms": 90
+        },
+        {
+          "pose": "crank_high",
+          "ms": 100
+        },
+        {
+          "pose": "down",
+          "ms": 160
+        }
+      ]
+    },
+    "hold_up": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "release",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_upper_right": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "upper_right",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_right": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "right",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_lower_right": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "lower_right",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_down": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "down",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_lower_left": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "lower_left",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_left": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "left",
+          "ms": 100
+        }
+      ]
+    },
+    "hold_upper_left": {
+      "hold_last": true,
+      "loop": false,
+      "frames": [
+        {
+          "pose": "upper_left",
+          "ms": 100
+        }
+      ]
+    }
+  },
+  "variants": {
+    "tournament_vest/default": {
+      "roster_id": "angler_01",
+      "strip": "strips/tournament_vest/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            0,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            0,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            0,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            0,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            0,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            71,
+            24
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            0,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            77,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            0,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            73,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            0,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            0,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            16,
+            24
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            0,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            10,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            0,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            14,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            0,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "field_vest/default": {
+      "roster_id": "angler_02",
+      "strip": "strips/field_vest/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            56,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            56,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            62,
+            26
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            56,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            56,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            56,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            71,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            56,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            78,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            56,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            56,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            56,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            16,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            56,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            9,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            56,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            56,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "windbreaker/default": {
+      "roster_id": "angler_03",
+      "strip": "strips/windbreaker/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            112,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            20
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            112,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            62,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            112,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            112,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            112,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            71,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            112,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            77,
+            35
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            112,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            112,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            112,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            16,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            112,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            10,
+            35
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            112,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            112,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "rain_slicker/default": {
+      "roster_id": "angler_04",
+      "strip": "strips/rain_slicker/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            168,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            168,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            61,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            168,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            168,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            168,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            70,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            168,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            77,
+            35
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            168,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            168,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            168,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            17,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            168,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            10,
+            35
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            168,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            168,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "corduroy/default": {
+      "roster_id": "angler_05",
+      "strip": "strips/corduroy/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            224,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            20
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            224,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            63,
+            23
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            224,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            224,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            224,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            72,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            224,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            76,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            224,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            74,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            224,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            224,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            15,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            224,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            11,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            224,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            13,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            224,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "tie_shoulder_top/default": {
+      "roster_id": "angler_06",
+      "strip": "strips/tie_shoulder_top/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            280,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            59,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            280,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            280,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            280,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            280,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            69,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            280,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            75,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            280,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            72,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            280,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            48
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            280,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            18,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            280,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            12,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            280,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            15,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            280,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "winter_parka/default": {
+      "roster_id": "angler_07",
+      "strip": "strips/winter_parka/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            336,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            19
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            336,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            63,
+            22
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            336,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            336,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            336,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            71,
+            21
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            336,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            76,
+            35
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            336,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            74,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            336,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            336,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            16,
+            21
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            336,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            11,
+            35
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            336,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            13,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            336,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "hawaiian/default": {
+      "roster_id": "angler_08",
+      "strip": "strips/hawaiian/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            392,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            59,
+            19
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            392,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            63,
+            23
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            392,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            392,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            392,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            71,
+            21
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            392,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            76,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            392,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            392,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            392,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            16,
+            21
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            392,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            11,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            392,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            392,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "fly_vest/default": {
+      "roster_id": "angler_09",
+      "strip": "strips/fly_vest/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            448,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            448,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            448,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            448,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            448,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            74,
+            24
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            448,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            78,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            448,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            448,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            448,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            13,
+            24
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            448,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            9,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            448,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            448,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "stripe_workshirt/default": {
+      "roster_id": "angler_10",
+      "strip": "strips/stripe_workshirt/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            504,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            504,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            504,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            504,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            504,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            76,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            504,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            79,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            504,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            504,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            504,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            11,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            504,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            8,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            504,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            504,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "tank/default": {
+      "roster_id": "angler_11",
+      "strip": "strips/tank/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            560,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            560,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            560,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            560,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            560,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            74,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            560,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            77,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            560,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            72,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            560,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            560,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            13,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            560,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            10,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            560,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            15,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            560,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "open_vest/default": {
+      "roster_id": "angler_12",
+      "strip": "strips/open_vest/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            616,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            60,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            616,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            62,
+            26
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            616,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            616,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            616,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            75,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            616,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            79,
+            37
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            616,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            73,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            616,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            48
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            616,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            12,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            616,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            8,
+            37
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            616,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            14,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            616,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "rose_cardigan/default": {
+      "roster_id": "angler_13",
+      "strip": "strips/rose_cardigan/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            672,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            60,
+            23
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            672,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            61,
+            26
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            672,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            672,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            672,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            77,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            672,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            83,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            672,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            80,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            672,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            672,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            10,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            672,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            4,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            672,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            7,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            672,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "ivory_knit/default": {
+      "roster_id": "angler_14",
+      "strip": "strips/ivory_knit/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            728,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            59,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            728,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            728,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            728,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            728,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            74,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            728,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            79,
+            35
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            728,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            77,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            728,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            728,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            13,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            728,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            8,
+            35
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            728,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            10,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            728,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "charcoal_fur/default": {
+      "roster_id": "angler_15",
+      "strip": "strips/charcoal_fur/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            784,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            784,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            61,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            784,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            784,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            784,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            76,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            784,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            82,
+            35
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            784,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            78,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            784,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            784,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            11,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            784,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            5,
+            35
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            784,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            9,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            784,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "ochre_hide/default": {
+      "roster_id": "angler_16",
+      "strip": "strips/ochre_hide/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            840,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            59,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            840,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            61,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            840,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            840,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            840,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            77,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            840,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            82,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            840,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            79,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            840,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            840,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            10,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            840,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            5,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            840,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            8,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            840,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "marsh_cape/default": {
+      "roster_id": "angler_17",
+      "strip": "strips/marsh_cape/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            896,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            896,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            896,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            896,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            896,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            77,
+            21
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            896,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            82,
+            35
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            896,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            78,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            896,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            896,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            10,
+            21
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            896,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            5,
+            35
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            896,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            9,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            896,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "petrol_collar/default": {
+      "roster_id": "angler_18",
+      "strip": "strips/petrol_collar/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            952,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            59,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            952,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            26
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            952,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            952,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            952,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            69,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            952,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            75,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            952,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            71,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            952,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            952,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            18,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            952,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            12,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            952,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            16,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            952,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "pearl_beads/default": {
+      "roster_id": "angler_19",
+      "strip": "strips/pearl_beads/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1008,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1008,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            6
+          ],
+          "rod_grip_px": [
+            62,
+            24
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1008,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1008,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1008,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            69,
+            21
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1008,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            74,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1008,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            6
+          ],
+          "rod_grip_px": [
+            71,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1008,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            6
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1008,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            18,
+            21
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1008,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            13,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1008,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            6
+          ],
+          "rod_grip_px": [
+            16,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1008,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "ivory_fly_vest/default": {
+      "roster_id": "angler_20",
+      "strip": "strips/ivory_fly_vest/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1064,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            59,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1064,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            63,
+            26
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1064,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1064,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1064,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            70,
+            20
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1064,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            75,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1064,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            72,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1064,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1064,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            17,
+            20
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1064,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            12,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1064,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            15,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1064,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "navy_polo/default": {
+      "roster_id": "angler_21",
+      "strip": "strips/navy_polo/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1120,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1120,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1120,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1120,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1120,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            69,
+            20
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1120,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1120,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            71,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1120,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1120,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            18,
+            20
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1120,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1120,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            16,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1120,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "denim_rolls/default": {
+      "roster_id": "angler_22",
+      "strip": "strips/denim_rolls/default.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1176,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            59,
+            22
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1176,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            63,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1176,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1176,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1176,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            69,
+            20
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1176,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            75,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1176,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            72,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1176,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1176,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            18,
+            20
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1176,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            12,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1176,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            2
+          ],
+          "rod_grip_px": [
+            15,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1176,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "tournament_vest/alternate": {
+      "roster_id": "angler_01",
+      "strip": "strips/tournament_vest/alternate.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1232,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1232,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1232,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1232,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1232,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            74,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1232,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            80,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1232,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            74,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1232,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1232,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            13,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1232,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            7,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1232,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            13,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1232,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "field_vest/alternate": {
+      "roster_id": "angler_02",
+      "strip": "strips/field_vest/alternate.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1288,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            21
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1288,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            62,
+            25
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1288,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1288,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1288,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            74,
+            23
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1288,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            80,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1288,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            74,
+            50
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1288,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1288,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            13,
+            23
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1288,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            7,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1288,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            13,
+            50
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1288,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "windbreaker/alternate": {
+      "roster_id": "angler_03",
+      "strip": "strips/windbreaker/alternate.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1344,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            20
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1344,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            23
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1344,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1344,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1344,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            73,
+            21
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1344,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            79,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1344,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            72,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1344,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            56,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1344,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            14,
+            21
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1344,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            8,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1344,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            15,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1344,
+            88,
+            56
+          ]
+        }
+      }
+    },
+    "rain_slicker/alternate": {
+      "roster_id": "angler_04",
+      "strip": "strips/rain_slicker/alternate.png",
+      "poses": {
+        "ready": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            56,
+            38
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -42
+          ],
+          "atlas_rect": [
+            0,
+            1400,
+            88,
+            56
+          ]
+        },
+        "windup": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            60,
+            20
+          ],
+          "example_rod_vector_px": [
+            30,
+            1
+          ],
+          "atlas_rect": [
+            88,
+            1400,
+            88,
+            56
+          ]
+        },
+        "release": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            62,
+            23
+          ],
+          "example_rod_vector_px": [
+            -7,
+            -39
+          ],
+          "atlas_rect": [
+            176,
+            1400,
+            88,
+            56
+          ]
+        },
+        "crank_high": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            264,
+            1400,
+            88,
+            56
+          ]
+        },
+        "crank_low": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            37
+          ],
+          "example_rod_vector_px": [
+            -12,
+            -39
+          ],
+          "atlas_rect": [
+            352,
+            1400,
+            88,
+            56
+          ]
+        },
+        "upper_right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            74,
+            22
+          ],
+          "example_rod_vector_px": [
+            25,
+            -33
+          ],
+          "atlas_rect": [
+            440,
+            1400,
+            88,
+            56
+          ]
+        },
+        "right": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            80,
+            36
+          ],
+          "example_rod_vector_px": [
+            37,
+            -2
+          ],
+          "atlas_rect": [
+            528,
+            1400,
+            88,
+            56
+          ]
+        },
+        "lower_right": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            74,
+            49
+          ],
+          "example_rod_vector_px": [
+            32,
+            20
+          ],
+          "atlas_rect": [
+            616,
+            1400,
+            88,
+            56
+          ]
+        },
+        "down": {
+          "head_offset_px": [
+            19,
+            4
+          ],
+          "rod_grip_px": [
+            57,
+            47
+          ],
+          "example_rod_vector_px": [
+            -4,
+            21
+          ],
+          "atlas_rect": [
+            704,
+            1400,
+            88,
+            56
+          ]
+        },
+        "upper_left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            13,
+            22
+          ],
+          "example_rod_vector_px": [
+            -25,
+            -33
+          ],
+          "atlas_rect": [
+            792,
+            1400,
+            88,
+            56
+          ]
+        },
+        "left": {
+          "head_offset_px": [
+            19,
+            5
+          ],
+          "rod_grip_px": [
+            7,
+            36
+          ],
+          "example_rod_vector_px": [
+            -37,
+            -2
+          ],
+          "atlas_rect": [
+            880,
+            1400,
+            88,
+            56
+          ]
+        },
+        "lower_left": {
+          "head_offset_px": [
+            19,
+            3
+          ],
+          "rod_grip_px": [
+            13,
+            49
+          ],
+          "example_rod_vector_px": [
+            -32,
+            20
+          ],
+          "atlas_rect": [
+            968,
+            1400,
+            88,
+            56
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+ "source": "Lake-Video-Art-Handoff (test)",
+ "objects": [
+  {
+   "file": "10-canopy-shade.png",
+   "x": 0,
+   "y": 0,
+   "type": "static"
+  },
+  {
+   "file": "20-reeds.png",
+   "x": 264,
+   "y": 0,
+   "type": "static"
+  },
+  {
+   "file": "30-overhanging-canopy.png",
+   "x": 0,
+   "y": 0,
+   "type": "static"
+  }
+ ]
+}

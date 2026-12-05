@@ -1,0 +1,525 @@
+{
+  "version": 1,
+  "coordinate_system": "map pixels; top-left origin; positive y south",
+  "fish_water_mask": "fish-water-mask.png",
+  "rules": {
+    "trigger": "On one eligible cast, check the lure splash point against the habitat ellipses.",
+    "eligible_water": "The lure and any spawned fish position must be white in fish-water-mask.png.",
+    "selection": "If multiple ellipses match, choose the smallest normalized squared distance to its centre. Break a tie by listed order.",
+    "roll": "Roll once. If a uniform number in [0,1) is below spawn_chance, choose one species using its relative weight. Select the fish position within that ellipse on eligible water.",
+    "persistence": "The odds are per cast and represent an encounter opportunity. The game controls bites and hookups.",
+    "tuning": "All numbers are initial gameplay settings."
+  },
+  "spots": [
+    {
+      "id": "upstream_lilies",
+      "name": "Headwater Lily Pocket",
+      "habitat": "pads",
+      "visible_cover_rect_xywh": [
+        692,
+        322,
+        152,
+        85
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          828,
+          384
+        ],
+        "radii_px": [
+          76,
+          44
+        ]
+      },
+      "spawn_chance": 0.61,
+      "species_weights": {
+        "largemouth_bass": 42,
+        "bluegill": 32,
+        "black_crappie": 18,
+        "northern_pike": 8
+      },
+      "verified_boat_approach_px": [
+        828,
+        384
+      ],
+      "fishing_view_pool": "upstream_lilies"
+    },
+    {
+      "id": "channel_granite",
+      "name": "Granite Narrows",
+      "habitat": "stone",
+      "visible_cover_rect_xywh": [
+        1208,
+        510,
+        88,
+        44
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          1188,
+          532
+        ],
+        "radii_px": [
+          76,
+          52
+        ]
+      },
+      "spawn_chance": 0.48,
+      "species_weights": {
+        "smallmouth_bass": 50,
+        "yellow_perch": 22,
+        "walleye": 20,
+        "rock_bass": 8
+      },
+      "verified_boat_approach_px": [
+        1188,
+        532
+      ],
+      "fishing_view_pool": "channel_granite"
+    },
+    {
+      "id": "upstream_deadfall",
+      "name": "Bent Cedar",
+      "habitat": "laydown",
+      "visible_cover_rect_xywh": [
+        822,
+        574,
+        140,
+        68
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          952,
+          604
+        ],
+        "radii_px": [
+          76,
+          44
+        ]
+      },
+      "spawn_chance": 0.53,
+      "species_weights": {
+        "largemouth_bass": 40,
+        "black_crappie": 25,
+        "northern_pike": 20,
+        "bluegill": 15
+      },
+      "verified_boat_approach_px": [
+        961,
+        607
+      ],
+      "fishing_view_pool": "upstream_deadfall"
+    },
+    {
+      "id": "west_dock",
+      "name": "Backwater Fishing Pier",
+      "habitat": "dock",
+      "visible_cover_rect_xywh": [
+        114,
+        689,
+        124,
+        62
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          264,
+          720
+        ],
+        "radii_px": [
+          52,
+          48
+        ]
+      },
+      "spawn_chance": 0.47,
+      "species_weights": {
+        "largemouth_bass": 39,
+        "bluegill": 34,
+        "black_crappie": 20,
+        "yellow_perch": 7
+      },
+      "verified_boat_approach_px": [
+        264,
+        720
+      ],
+      "fishing_view_pool": "west_dock"
+    },
+    {
+      "id": "west_pads",
+      "name": "Backwater Pads",
+      "habitat": "pads",
+      "visible_cover_rect_xywh": [
+        316,
+        819,
+        136,
+        82
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          388,
+          864
+        ],
+        "radii_px": [
+          84,
+          52
+        ]
+      },
+      "spawn_chance": 0.61,
+      "species_weights": {
+        "largemouth_bass": 42,
+        "bluegill": 32,
+        "black_crappie": 18,
+        "northern_pike": 8
+      },
+      "verified_boat_approach_px": [
+        388,
+        864
+      ],
+      "fishing_view_pool": "west_pads"
+    },
+    {
+      "id": "west_swamp",
+      "name": "Stump Marsh",
+      "habitat": "marsh",
+      "visible_cover_rect_xywh": [
+        46,
+        981,
+        108,
+        78
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          172,
+          1020
+        ],
+        "radii_px": [
+          68,
+          56
+        ]
+      },
+      "spawn_chance": 0.56,
+      "species_weights": {
+        "northern_pike": 35,
+        "largemouth_bass": 32,
+        "yellow_perch": 21,
+        "bluegill": 12
+      },
+      "verified_boat_approach_px": [
+        172,
+        1020
+      ],
+      "fishing_view_pool": "west_swamp"
+    },
+    {
+      "id": "west_snag",
+      "name": "Forked Snag",
+      "habitat": "laydown",
+      "visible_cover_rect_xywh": [
+        246,
+        1171,
+        100,
+        66
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          244,
+          1216
+        ],
+        "radii_px": [
+          68,
+          52
+        ]
+      },
+      "spawn_chance": 0.53,
+      "species_weights": {
+        "largemouth_bass": 40,
+        "black_crappie": 25,
+        "northern_pike": 20,
+        "bluegill": 15
+      },
+      "verified_boat_approach_px": [
+        244,
+        1216
+      ],
+      "fishing_view_pool": "west_snag"
+    },
+    {
+      "id": "west_point",
+      "name": "Boulder Point",
+      "habitat": "stone",
+      "visible_cover_rect_xywh": [
+        594,
+        1389,
+        124,
+        62
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          692,
+          1460
+        ],
+        "radii_px": [
+          88,
+          64
+        ]
+      },
+      "spawn_chance": 0.48,
+      "species_weights": {
+        "smallmouth_bass": 50,
+        "yellow_perch": 22,
+        "walleye": 20,
+        "rock_bass": 8
+      },
+      "verified_boat_approach_px": [
+        692,
+        1460
+      ],
+      "fishing_view_pool": "west_point"
+    },
+    {
+      "id": "east_marsh",
+      "name": "Pickerel Cut",
+      "habitat": "marsh",
+      "visible_cover_rect_xywh": [
+        1870,
+        792,
+        116,
+        79
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          1864,
+          864
+        ],
+        "radii_px": [
+          72,
+          48
+        ]
+      },
+      "spawn_chance": 0.56,
+      "species_weights": {
+        "northern_pike": 35,
+        "largemouth_bass": 32,
+        "yellow_perch": 21,
+        "bluegill": 12
+      },
+      "verified_boat_approach_px": [
+        1863,
+        865
+      ],
+      "fishing_view_pool": "east_marsh"
+    },
+    {
+      "id": "east_lilies",
+      "name": "Crescent Pad Bed",
+      "habitat": "pads",
+      "visible_cover_rect_xywh": [
+        1584,
+        1126,
+        128,
+        76
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          1632,
+          1164
+        ],
+        "radii_px": [
+          80,
+          48
+        ]
+      },
+      "spawn_chance": 0.61,
+      "species_weights": {
+        "largemouth_bass": 42,
+        "bluegill": 32,
+        "black_crappie": 18,
+        "northern_pike": 8
+      },
+      "verified_boat_approach_px": [
+        1632,
+        1164
+      ],
+      "fishing_view_pool": "east_lilies"
+    },
+    {
+      "id": "sand_log",
+      "name": "Sandbar Timber",
+      "habitat": "laydown",
+      "visible_cover_rect_xywh": [
+        1170,
+        1142,
+        92,
+        83
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          1172,
+          1196
+        ],
+        "radii_px": [
+          64,
+          44
+        ]
+      },
+      "spawn_chance": 0.53,
+      "species_weights": {
+        "largemouth_bass": 40,
+        "black_crappie": 25,
+        "northern_pike": 20,
+        "bluegill": 15
+      },
+      "verified_boat_approach_px": [
+        1172,
+        1196
+      ],
+      "fishing_view_pool": "sand_log"
+    },
+    {
+      "id": "mid_pier",
+      "name": "East Bank T-Dock",
+      "habitat": "dock",
+      "visible_cover_rect_xywh": [
+        1760,
+        1785,
+        144,
+        62
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          1728,
+          1820
+        ],
+        "radii_px": [
+          68,
+          52
+        ]
+      },
+      "spawn_chance": 0.47,
+      "species_weights": {
+        "largemouth_bass": 39,
+        "bluegill": 34,
+        "black_crappie": 20,
+        "yellow_perch": 7
+      },
+      "verified_boat_approach_px": [
+        1728,
+        1820
+      ],
+      "fishing_view_pool": "mid_pier"
+    },
+    {
+      "id": "west_basin",
+      "name": "Flooded Alder",
+      "habitat": "laydown",
+      "visible_cover_rect_xywh": [
+        140,
+        2140,
+        136,
+        64
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          280,
+          2184
+        ],
+        "radii_px": [
+          84,
+          56
+        ]
+      },
+      "spawn_chance": 0.53,
+      "species_weights": {
+        "largemouth_bass": 40,
+        "black_crappie": 25,
+        "northern_pike": 20,
+        "bluegill": 15
+      },
+      "verified_boat_approach_px": [
+        282,
+        2186
+      ],
+      "fishing_view_pool": "west_basin"
+    },
+    {
+      "id": "southeast_rocks",
+      "name": "Riprap Shelf",
+      "habitat": "stone",
+      "visible_cover_rect_xywh": [
+        1574,
+        2610,
+        116,
+        61
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          1576,
+          2632
+        ],
+        "radii_px": [
+          88,
+          64
+        ]
+      },
+      "spawn_chance": 0.48,
+      "species_weights": {
+        "smallmouth_bass": 50,
+        "yellow_perch": 22,
+        "walleye": 20,
+        "rock_bass": 8
+      },
+      "verified_boat_approach_px": [
+        1576,
+        2632
+      ],
+      "fishing_view_pool": "southeast_rocks"
+    },
+    {
+      "id": "marina",
+      "name": "Marina Piling Shade",
+      "habitat": "dock",
+      "visible_cover_rect_xywh": [
+        608,
+        2323,
+        56,
+        162
+      ],
+      "cast_zone": {
+        "shape": "ellipse",
+        "center_px": [
+          700,
+          2460
+        ],
+        "radii_px": [
+          56,
+          40
+        ]
+      },
+      "spawn_chance": 0.47,
+      "species_weights": {
+        "largemouth_bass": 39,
+        "bluegill": 34,
+        "black_crappie": 20,
+        "yellow_perch": 7
+      },
+      "verified_boat_approach_px": [
+        700,
+        2460
+      ],
+      "fishing_view_pool": "marina"
+    }
+  ]
+}

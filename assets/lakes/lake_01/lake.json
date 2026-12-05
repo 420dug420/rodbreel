@@ -1,0 +1,67 @@
+{
+  "id": "lake_01",
+  "revision": "layered_video_art",
+  "art": "Lake-01.png",
+  "art_size_px": [
+    2048,
+    3072
+  ],
+  "boat_navigation": {
+    "image": "boat-water-mask.png",
+    "semantics": "white = permitted boat centre; black = blocked",
+    "clearance_px": 9
+  },
+  "boat_spawn": {
+    "xy": [
+      589,
+      2433
+    ],
+    "heading": "south"
+  },
+  "tournament_return": {
+    "rect_xywh": [
+      575,
+      2410,
+      26,
+      46
+    ],
+    "trigger": "When stopped inside after first leaving this slip."
+  },
+  "camera": {
+    "viewport_world_px": [
+      384,
+      288
+    ],
+    "follow": "boat",
+    "filter": "nearest",
+    "clamp_to_map": true
+  },
+  "fishing_spots": "fishing-spots.json",
+  "landmarks_px": {
+    "west_arm": [
+      268,
+      724
+    ],
+    "east_inlet": [
+      1856,
+      855
+    ],
+    "northern_pool": [
+      819,
+      386
+    ],
+    "upper_creek": [
+      1106,
+      232
+    ],
+    "main_basin": [
+      1000,
+      1900
+    ],
+    "marina": [
+      589,
+      2433
+    ]
+  },
+  "fishing_views": "../fishing-pools.json"
+}

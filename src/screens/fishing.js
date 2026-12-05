@@ -1,0 +1,473 @@
+// Fishing close-up: each POI has its own tall, angled scene (assets/scenes/<spot_id>.png, 384 wide, far = top).
+// The angler stands in a bottom panel. When the lure leaves the panel, a black line splits the screen and the
+// upper view scrolls up the scene to follow the lure (then the fish). Cast distance = cast power.
+// Fish logic (ROM-derived): interest sum → attitude ladder (60/90) → strike roll → 1 s hookset → stamina-limited runs.
+import { ctx, text, box, input, go, art, getImage, hasArt } from '../engine.js';
+import { CONFIG } from '../config.js';
+import { state } from '../state.js';
+import { LURES, SPOTS } from '../shared/tackle.js';
+import { spotType } from '../shared/lakes.js';
+import { minFightMs, hashStr, SPECIES } from '../shared/rules.js';
+import { interest } from '../shared/bite.js';
+import { cast, land, sendPresence } from '../net/net.js';
+import { drawRear, poseAt, clipLength, eventTime } from '../players.js';
+import { topHud, meter } from './hud.js';
+import { makePause } from './pause.js';
+import { loadScene, drawRows, drawObjects, drawFg, poke, stepObjects, shadeAt } from '../scene.js';
+import { SCENE_POOLS } from '../shared/scene_pools.js';
+import { fxList } from '../fx.js';
+// 3 hard fade steps (SNES colour-math feel): faint = deep / cruising, half = closing on the lure, solid = hooked
+const FADE = [0.3, 0.55, 0.9];
+const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
+import { drawLure, rowFor, LURE_ART } from '../lurewater.js';
+import { silhouette, streak, streakLen, POSE, tintedFx } from '../shadows.js';
+// B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
+function shadeMul(p) {
+  if (!S.sc) return 1;
+  const x = p.x + S.camX, y = p.y + S.camY, deep = S.sc.depthAt ? 0.55 + 0.45 * S.sc.depthAt(x, y) : 1;   // deep water hides fish more
+  return (1 - 0.65 * shadeAt(S.sc, x, y)) * deep;
+}
+// water colour under a screen point (sampled from what is already drawn this frame)
+function waterAt(x, y) { if (S && S.sc && S.sc.waterAt) return S.sc.waterAt(x + S.camX, y + S.camY); try { const d = ctx.getImageData(Math.max(0, Math.round(x) - 1), Math.max(0, Math.round(y) - 1), 3, 3).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) m[j] += d[i + j] / 9; return m.map(Math.round); } catch { return [32, 56, 32]; } }
+const ROMSHADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).has('romshadow');
+import { getImage as _img } from '../engine.js';   // crankbait sprite
+
+const W = CONFIG.W, H = CONFIG.H;
+const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
+const MAXFT = 130;                           // scene depth in ft (bottom edge → MAXFT)
+const DEPTH = [6, 14, 26];                  // bottom (ft) by water layer
+const r = Math.random;
+let S, pause;
+
+// ---- scene choice: own art per POI, else a placeholder by habitat ----
+function sceneKeys(spot) {
+  const green = ['pads', 'marsh'].includes(spot.habitat), n = hashStr(spot.id) % 3;
+  const pool = SCENE_POOLS[spot.id];
+  const key = pool ? pool[Math.floor(Math.random() * pool.length)] : spot.id;      // one of the spot's casting fields
+  return [key, `scenes/placeholder_${(green ? 3 : 0) + (spot.id === 'open_water' ? 1 : n)}`];
+}
+const WIND = [0.15, 0.2, 0.35, 0.4, 0.5, 0.9, 1];
+
+// ---- projection: ft (x lateral, d distance) → field px → screen ----
+// Tall fields (far end at the top) get perspective; wide fields (e.g. 960×320) are flat and pan sideways too.
+const Fw = () => S.sc ? S.sc.w : W, Sh = () => S.sc ? S.sc.h : H * 3;
+const tall = () => Sh() > 600;
+const k = d => tall() ? 2.2 * (1 - 0.45 * Math.min(1, d / MAXFT)) : 3.4;   // px per ft (lateral); wide fields spread casts across ±400 px
+const sceneY = d => Sh() - 34 - d * (Sh() - 70) / MAXFT;
+const sceneX = (x, d) => Fw() / 2 + x * k(d);
+const halfWidth = d => (Fw() / 2 - 10) / k(d);
+const baseX = () => Fw() / 2 - W / 2, base = () => Sh() - H;
+const split = () => Math.abs(S.camX - baseX()) > 0.5 || S.camY < base() - 0.5;
+const persp = d => tall() ? k(d) / 2.2 : 1;               // sprite scale with distance (tall fields only)
+const AIM = () => tall() ? 0.6 : 1.25;
+function toScreen(x, d, lift = 0) {
+  const sy = sceneY(d), sx = sceneX(x, d);
+  const px = sx - baseX(), py = sy - base() - lift;
+  if (!split() || (sy >= Sh() - PANEL && px >= 0 && px < W)) return { x: px, y: py, vis: true };
+  const ux = sx - S.camX, uy = sy - S.camY - lift;
+  return { x: ux, y: uy, vis: uy < U && ux > -8 && ux < W + 8 };
+}
+// full power throws the lure ~12 px past the top edge of the field (always onto the bank)
+const maxCast = () => (Sh() - 34 + 12) * MAXFT / (Sh() - 70);
+function fieldToFt(px, py) { const d = (Sh() - 34 - py) * MAXFT / (Sh() - 70); return { x: (px - Fw() / 2) / k(d), d }; }
+const surfAt = (x, d) => S.sc && S.sc.surface ? S.sc.surface.at(sceneX(x, d), sceneY(d)) : 0;
+const say = (m, t = 150) => { S.msg = m; S.msgT = t; };
+const ms = () => (S.frame - S.clipStart) * 1000 / 60;
+function play(name) { S.clip = name; S.clipStart = S.frame; }
+
+function newScene(arg) {
+  const sc = { spot: arg.spot, sc: null, fx: fxList(), tempF: arg.tempF, frame: 0, mode: 'aim', aim: 0, power: 0, pdir: 1, clip: null, clipStart: 0,
+    lure: null, fish: null, enc: null, rhythm: 0, gaps: [], lastPulse: 0, good: 0, idle: 0, window: 0, F: null,
+    tension: 0, slack: 0, msg: null, msgT: 0, camX: 0, camY: 0 };
+  sc.st = spotType(arg.spot); sc.bottom = DEPTH[SPOTS[sc.st].layer];
+  return sc;
+}
+
+function pulse() {
+  const lure = LURES[state.lureIdx], gap = S.frame - S.lastPulse; S.lastPulse = S.frame;
+  if (S.lure && S.lure.depth >= 0.5 && getImage('fx/lure_bubbles')) S.fx.add('lure_bubbles', S.lure.x, S.lure.d);   // jerk under water
+  else if (S.lure && getImage('fx/lure_idle')) S.fx.add('lure_idle', S.lure.x, S.lure.d);
+  S.gaps.push(gap); if (S.gaps.length > 4) S.gaps.shift();
+  if (S.gaps.length < 4) return;
+  if (S.gaps.every((g, i) => !lure.rhythm[i] || g <= lure.rhythm[i])) { if (++S.good >= Math.ceil(lure.need / 6)) { S.good = 0; S.rhythm = Math.min(40, S.rhythm + 5); } }
+  else { S.good = 0; S.rhythm = Math.max(0, S.rhythm - 10); }
+}
+
+function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
+const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
+
+function reset(m) { if (m) say(m); Object.assign(S, { mode: 'aim', lure: null, fish: null, decoys: [], enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, gaps: [], clip: null, power: 0 }); }
+
+async function splash() {
+  const L = S.lure, surf = surfAt(L.x, L.d);
+  S.mode = 'retrieve'; S.lastPulse = S.frame;
+  if (![0, 3, 4, 7].includes(surf)) { L.onLand = true; L.depth = 0; return say('ON THE BANK. REEL IT BACK TO THE WATER.'); }
+  enterWater();
+}
+// lure reaches water (straight from the cast, or dragged off the bank): entry ring, then the server rolls the encounter
+async function enterWater() {
+  const L = S.lure; L.onLand = false;
+  if (getImage('fx/lure_entry')) S.fx.add('lure_entry', L.x, L.d); else ripple(L.x, L.d, 1.4);
+  pokeAt(L.x, L.d, 6);
+  try {
+    const res = await cast({ spotId: S.spot.id, lureIdx: state.lureIdx, color: state.color });
+    if (!S.lure) return;
+    spawnDecoys(L, res.none ? (r() < 0.5 ? 1 : 0) : Math.floor(r() * 3), res.none ? null : res);
+    if (res.none) return;
+    if (res.tempF) S.tempF = res.tempF;
+    S.enc = res;
+    let d = Math.max(15, Math.min(MAXFT - 5, L.d + (r() < 0.5 ? -1 : 1) * (10 + r() * 15))), fx0 = L.x + (r() - 0.5) * 30;
+    const hab = S.sc.habitat, surf = S.sc.surface;
+    if (hab && surf) {                                     // prefer cover (habitat ≠ open) on fishable surface near the lure
+      const lx = sceneX(L.x, L.d), ly = sceneY(L.d);
+      for (let i = 0; i < 80; i++) {
+        const px = lx + (r() - 0.5) * 140, py = ly + (r() - 0.5) * 70, sf = surf.at(px, py);
+        if (hab.at(px, py) !== 0 && hab.at(px, py) !== 7 && (sf === 0 || sf === 3 || sf === 7)) { const q = fieldToFt(px, py); if (q.d > 10 && q.d < MAXFT - 4) { d = q.d; fx0 = q.x; break; } }
+      }
+    }
+    S.fish = { x: Math.max(-halfWidth(d), Math.min(halfWidth(d), fx0)), d, vx: 0, vd: 0, att: 0, t: 30,
+      depth: S.bottom * (0.4 + r() * 0.5), size: 7 + res.cls * 3 + Math.min(9, res.lb * 0.8) };
+  } catch (e) { say(/slow/.test(e.message) ? 'EASY! LET THE WATER SETTLE.' : 'NO SIGNAL FROM THE LAKE.'); }
+}
+
+function fishThink(f) {
+  const L = S.lure; if (!L || S.mode !== 'retrieve') { f.att = 0; return; }
+  const dist = Math.hypot(f.x - L.x, f.d - L.d);
+  const ok = Math.abs(f.depth - L.depth) < 9 && dist < 45;
+  const I = ok ? interest(S.enc.sp, S.enc.cls, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm }) : 0;
+  if (f.att === 0 && I >= 60) f.att = 1;
+  else if (f.att === 1 && I >= 90) f.att = 2;
+  else if (f.att >= 1 && I < 60) f.att--;
+  else if (f.att === 2 && dist < 14 && r() < 25 / 128) f.att = 3;          // strike roll (ROM action list odds)
+}
+
+function updateFish() {
+  const f = S.fish; if (!f) return;
+  if (--f.t <= 0) { f.t = 50 + Math.floor(r() * 80); fishThink(f); if (f.att === 0) { f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
+  const L = S.lure;
+  if (f.att > 0 && L) {
+    const sp = [0, 0.08, 0.2, 0.55][f.att], tx = L.x - f.x, td = L.d + (f.att === 2 ? 4 : 0) - f.d, m = Math.hypot(tx, td) || 1;
+    f.vx = tx / m * sp; f.vd = td / m * sp; f.depth += Math.sign(L.depth - f.depth) * 0.08;
+    if (f.att === 3 && m < 2 && S.mode === 'retrieve') { S.mode = 'bite'; S.window = 90; S.hookHold = 0; say('!', 60); S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
+  }
+  f.d = Math.max(8, Math.min(MAXFT - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
+}
+
+// E: extra fish that follow the lure but never bite (only the server-rolled fish can). They hang 8–25 ft off the
+// lure and scatter when it strikes, is pulled out, or a fight starts.
+function spawnDecoys(L, n, res) {
+  S.decoys = [];
+  const sp = res ? res.sp : Math.floor(r() * SPECIES.length), lb0 = res ? res.lb : 1 + r() * 3;
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, dist = 18 + r() * 20, d = Math.max(10, Math.min(MAXFT - 5, L.d + Math.cos(a) * dist));
+    S.decoys.push({ sp, lb: Math.max(0.5, lb0 * (0.6 + r() * 0.6)), x: Math.max(-halfWidth(d), Math.min(halfWidth(d), L.x + Math.sin(a) * dist)), d,
+      vx: 0, vd: 0, t: 20 + Math.floor(r() * 40), depth: 1 + r() * 4, att: 0, keep: 8 + r() * 17, flee: 0 });
+  }
+}
+function updateDecoys() {
+  const L = S.lure, scatter = !L || S.mode === 'bite' || S.mode === 'fight' || S.mode === 'landing';
+  for (const f of S.decoys || []) {
+    if (scatter && !f.flee) { const ox = L ? f.x - L.x : f.x, od = L ? f.d - L.d : 1, m = Math.hypot(ox, od) || 1; f.vx = ox / m * 0.6; f.vd = od / m * 0.6; f.flee = 1; }
+    if (f.flee) f.flee++;
+    else if (--f.t <= 0) {
+      f.t = 30 + Math.floor(r() * 50);
+      const tx = L.x - f.x, td = L.d - f.d, m = Math.hypot(tx, td) || 1;
+      const sp = m > f.keep ? 0.12 : -0.04;                  // close in to `keep` ft, then hover / drift off
+      f.vx = tx / m * sp + (r() - 0.5) * 0.08; f.vd = td / m * sp + (r() - 0.5) * 0.08; f.att = m < 20 ? 1 : 0;
+    }
+    f.d = Math.max(6, Math.min(MAXFT - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
+  }
+  if (S.decoys) S.decoys = S.decoys.filter(f => f.flee < 90);
+}
+
+function hookset() {
+  const f = S.fish, e = S.enc;
+  S.F = { ...e, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: 50 + r() * 90, slackT: 0, seed: r() * 9, start: performance.now() };
+  S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0; say('FISH ON!', 60);
+}
+
+// Fight. S.tension is hidden (%): starts at 0, wrong inputs push it up; 100 snaps the line (fish + lure lost);
+// below 0 is slack, and 5 s of slack lets the fish throw the hook (lure kept). Rod: A/D lateral, S up, W down.
+function updateFight() {
+  const F = S.F, reeling = input.down.A, rx = S.rodX, ry = S.rodY;
+  if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = 120 + r() * 180; } }
+  else if (--F.nextRun <= 0) {
+    if (F.st > F.max / 4) {                                   // runs only while it has strength left
+      F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
+      if (r() < 0.25) F.jump = 40;
+      say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
+    } else F.nextRun = 120;
+  }
+  if (F.jump) F.jump--;
+  let dT = 0;                                                  // tension change, % per second
+  if (F.run) {
+    const against = rx === -F.dir, withIt = rx === F.dir, turning = against && ry > 0;
+    if (withIt) dT -= 25;                                      // rod follows the fish: line goes slack
+    else if (turning) { dT += 6; F.runT--; }                   // right answer: rod against the run and up, the run ends sooner
+    else dT += against ? 3 : 10;
+    if (reeling) dT += 35;                                     // cranking into a run
+    if (ry < 0) dT -= 6;
+    const k2 = turning ? 0.25 : 1;
+    F.d += 0.22 * k2; F.x += F.dir * 0.18 * k2;
+  } else {
+    if (reeling) dT += 4;
+    if (ry > 0) dT += 5; else if (ry < 0) dT -= 4;
+    F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.05;           // wanders; no effect on tension
+    if (reeling && S.tension >= 0) { F.d -= 0.18; F.x *= 0.995; }
+  }
+  S.tension = Math.max(-20, S.tension + dT / 60);
+  F.d = Math.min(MAXFT - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
+  if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
+  if (S.tension < 0) { if (++F.slackT >= 300) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;
+  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
+  if (F.d <= 6) { S.mode = 'landing'; land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
+}
+
+function anglerPose() {
+  if (S.clip === 'cast') return poseAt('cast', ms());
+  if (S.mode === 'aim') return S.power > 0 ? 'windup' : S.aim < -0.85 ? poseAt('hold_left', 0) : S.aim > 0.85 ? poseAt('hold_right', 0) : S.aim < -0.25 ? 'upper_left' : S.aim > 0.25 ? 'upper_right' : 'release';
+  if (S.rodX < 0) return S.rodY > 0 ? 'upper_left' : poseAt('hold_left', 0);
+  if (S.rodX > 0) return S.rodY > 0 ? 'upper_right' : poseAt('hold_right', 0);
+  if ((S.mode === 'retrieve' || S.mode === 'fight') && input.down.A) return poseAt('reel', ms());
+  return S.rodY > 0 ? 'release' : 'crank_high';
+}
+
+// Tension meter: full and green at 0 %, empties toward bright red as the hidden tension nears 100 % (snap).
+// The white notch is the lure / fish distance from the boat. Slack (below 0 %) shows blue.
+function tensionMeter(ft) {
+  const x = W - 20, y = 40, h = 120, t = S.tension, slack = t < 0;
+  ctx.fillStyle = '#000'; ctx.fillRect(x, y, 10, h);
+  ctx.fillStyle = slack && (S.frame & 16) ? '#80c0ff' : '#4090e0'; ctx.fillRect(x - 1, y - 1, 12, 1); ctx.fillRect(x - 1, y + h, 12, 1);
+  const v = Math.max(0, Math.min(1, 1 - t / 100)), f = Math.round(v * (h - 2)), c = Math.max(0, Math.min(1, t / 100));
+  ctx.fillStyle = slack ? '#4080c0' : `rgb(${Math.round(64 + 191 * c)},${Math.round(224 * (1 - c))},${Math.round(48 * (1 - c))})`;
+  ctx.fillRect(x + 2, y + h - 1 - f, 6, f);
+  const n = Math.max(0, Math.min(1, ft / maxCast())); ctx.fillStyle = '#fff'; ctx.fillRect(x - 4, Math.round(y + h - 1 - n * (h - 2)), 4, 2);
+  text('LINE', x - 8, y - 10, '#fff');
+  if (slack) text('SLACK', x - 12, y + h + 3, (S.frame & 16) ? '#80c0ff' : '#fff');
+}
+
+export const fishingScreen = {
+  enter(arg = {}) {
+    pause = pause || makePause(this, 'lake'); pause.open = false;
+    if (arg.resume && S) { reset(); return; }
+    S = newScene(arg); window.__S = S; window.__fieldToFt = fieldToFt;   // test hooks
+    say(arg.spot.name.toUpperCase(), 120);
+    const [key, fallback] = arg.sceneKey ? [arg.sceneKey, null] : sceneKeys(arg.spot), mine = S;
+    loadScene(key, fallback).then(sc => { if (S === mine) { S.sc = sc; S.camX = baseX(); S.camY = base(); } });
+  },
+  update() {
+    if (!S.sc) return;
+    S.frame++; if (S.msgT > 0) S.msgT--;
+    S.fx.step(); stepObjects(S.sc);
+    if (S.frame % 14 === 0) {                               // glints on open water in view
+      const px = S.camX + r() * W, py = S.camY + r() * U;
+      if ((S.sc.surface ? S.sc.surface.at(px, py) : 0) === 0) { const q = fieldToFt(px, py); S.fx.add('glint', q.x, q.d); }
+    }
+    if ([3, 4, 6].includes(state.weather)) for (let i = 0; i < (state.weather === 6 ? 3 : 1); i++) if (r() < 0.5) {
+      const px = S.camX + r() * W, py = S.camY + r() * U, q = fieldToFt(px, py); S.fx.add('rain', q.x, q.d);
+    }
+    if (S.mode === 'retrieve' && S.lure && S.lure.depth < 0.5) {
+      const L = S.lure, moving = S.frame - (L.movedAt || -99) < 20;
+      if (moving && S.frame % 6 === 0) S.fx.add(getImage('fx/lure_wake') ? 'lure_wake' : 'ripple', L.x, L.d, { row: L.row || 0 });
+      else if (!moving && S.frame % 90 === 0) S.fx.add(getImage('fx/lure_idle') ? 'lure_idle' : 'ripple', L.x, L.d);
+    }
+    if (S.mode === 'retrieve' && S.lure && S.frame % 10 === 0) pokeAt(S.lure.x, S.lure.d, 1.5);
+    if (S.fish && S.fish.att > 0 && S.frame % 12 === 0) pokeAt(S.fish.x, S.fish.d, 1);
+    if (S.mode === 'fight' && S.F && S.F.run && S.frame % 8 === 0) { S.fx.add('trail', S.F.x, S.F.d); pokeAt(S.F.x, S.F.d, 3); }
+    if (S.mode === 'fight' && S.F && S.F.jump === 39) ripple(S.F.x, S.F.d, 1.6, 2);
+    sendPresence('fishing');
+    if (S.mode !== 'fight' && S.mode !== 'landing' && pause.update()) return;
+    const lure = LURES[state.lureIdx];
+    S.rodX = input.down.left ? -1 : input.down.right ? 1 : 0;      // A / D
+    S.rodY = input.down.down ? 1 : input.down.up ? -1 : 0;         // S = rod up, W = rod down
+    if (S.mode === 'aim') {
+      if (input.pressed.L && !input.down.A) {                       // Q: place / finish the X mark
+        if (!S.marking) { S.marking = true; if (!S.mark) S.mark = { x: Math.sin(S.aim) * 60, d: Math.cos(S.aim) * 60 }; } else S.marking = false;
+      }
+      if (S.marking) {
+        const M = S.mark;
+        if (input.down.left) M.x -= 0.6; if (input.down.right) M.x += 0.6;
+        if (input.down.up) M.d += 0.8; if (input.down.down) M.d -= 0.8;
+        M.d = Math.max(12, Math.min(MAXFT, M.d)); M.x = Math.max(-halfWidth(M.d), Math.min(halfWidth(M.d), M.x));
+      } else {
+        if (input.down.left) S.aim = Math.max(-AIM(), S.aim - 0.02);
+        if (input.down.right) S.aim = Math.min(AIM(), S.aim + 0.02);
+        if (S.mark && (input.down.left || input.down.right)) S.mark = null;   // re-aiming by hand drops the mark
+      }
+      if (S.mark) { S.aim = Math.max(-AIM(), Math.min(AIM(), Math.atan2(S.mark.x, S.mark.d))); S.notch = Math.max(0, Math.min(1, (Math.hypot(S.mark.x, S.mark.d) - 12) / (maxCast() - 12))); }
+      else S.notch = null;
+      if (input.down.A) { S.marking = false; S.power += 0.012 * S.pdir; if (S.power >= 1) { S.power = 1; S.pdir = -1; } if (S.power <= 0.05 && S.pdir < 0) S.pdir = 1; }
+      if (((input.released.A && S.power > 0) || input.pointer?.tap) && state.luresLeft(LURES[state.lureIdx].id) <= 0) { S.power = 0; say(`NO ${LURES[state.lureIdx].name} LEFT. ESC FOR TACKLE.`); }
+      else if ((input.released.A && S.power > 0) || input.pointer?.tap) {
+        if (input.pointer?.tap) { S.aim = Math.max(-AIM(), Math.min(AIM(), (input.pointer.x - W / 2) / 200)); S.power = Math.max(0.2, Math.min(1, (H - input.pointer.y) / H)); }
+        S.mode = 'casting'; S.castPow = S.power; play('cast');
+      }
+    } else if (S.mode === 'casting') {
+      if (ms() >= eventTime('cast', 'line_release') && !S.lure) {
+        const dist = 12 + S.castPow * (maxCast() - 12);
+        S.lure = { x: 0, d: 3, depth: 0, tx: Math.sin(S.aim) * dist, td: Math.cos(S.aim) * dist, t: 0, dur: 24 + dist * 0.35 };
+        S.lure.tx = Math.max(-halfWidth(S.lure.td), Math.min(halfWidth(S.lure.td), S.lure.tx));
+      }
+      if (S.lure) {
+        const L = S.lure; L.t = Math.min(1, L.t + 1 / L.dur); L.x = L.tx * L.t; L.d = 3 + (L.td - 3) * L.t;
+        if (ms() >= clipLength('cast')) S.clip = null;
+        if (L.t >= 1) { S.clip = null; S.mode = 'landed'; S.power = 0; splash(); }
+      }
+    } else if (S.mode === 'retrieve') {
+      const L = S.lure; let step = 0;
+      if (input.pressed.A || input.pointer?.tap) { pulse(); step += 1.3; S.idle = 0; play('reel'); }
+      else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
+      if (input.down.A) { step += 0.13; L.depth += (lure.depth - L.depth) * 0.03; }
+      else { S.idle++; if (!L.onLand) L.depth = Math.min(S.bottom, L.depth + lure.sink / 60); if (S.idle > 180) S.rhythm = Math.max(0, S.rhythm - 0.1); }
+      if (lure.depth === 0 && lure.sink === 0) L.depth = 0;
+      if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
+      if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
+      if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { say('IT DROPPED IN THE WATER.', 60); enterWater(); }
+      if (!L.onLand && L.depth >= S.bottom && !lure.weedless && ['timber', 'weeds', 'pads', 'reeds'].includes(SPOTS[S.st].id) && r() < 1 / 500) { state.loseLure(lure.id); return reset('SNAGGED! YOU HAD TO CUT THE LINE.'); }
+      if (L.d <= 4 || input.pressed.B) reset();
+    } else if (S.mode === 'bite') {
+      if (input.down.down || input.pointer?.tap) { if (++S.hookHold >= 12 || input.pointer?.tap) hookset(); }   // hold S to set the hook
+      else S.hookHold = 0;
+      if (S.mode === 'bite' && --S.window <= 0) { say('MISSED IT!'); if (S.fish) { S.fish.att = 0; S.fish.vd = 1; } S.mode = 'retrieve'; }
+    } else if (S.mode === 'fight') updateFight();
+    updateFish(); updateDecoys();
+    // camera: follow the lure / fish once it is past the panel
+    const aimPt = S.mode === 'aim' ? { x: Math.sin(S.aim) * (40 + 70 * Math.max(S.power, 0.5)), d: Math.cos(S.aim) * (40 + 70 * Math.max(S.power, 0.5)) } : null;
+    const T = S.mode === 'fight' && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || (!tall() && aimPt);   // wide fields: look where you aim
+    const wantX = T ? Math.max(0, Math.min(Fw() - W, sceneX(T.x, T.d) - W / 2)) : baseX();
+    const wantY = T ? Math.max(0, Math.min(base(), sceneY(T.d) - U * 0.55)) : base();
+    S.camX += (wantX - S.camX) * 0.15; S.camY += (wantY - S.camY) * 0.15;
+  },
+  draw() {
+    if (!S.sc) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return; }
+    const b = base(), wind = WIND[state.weather] ?? 0.3;
+    // upper view (follows the action) and player panel (fixed, scene bottom) — both animated
+    drawRows(S.sc, S.camX, S.camY, 0, U, S.frame, wind, W, 'under');      // water + bottom shadows; pads come after the fish
+    drawRows(S.sc, baseX(), b + U, U, PANEL, S.frame, wind);
+    S.fx.draw((x, d) => toScreen(x, d));
+    // fish
+    const f = S.fish;
+    for (const f of S.decoys || []) {
+      const p = toScreen(f.x, f.d); if (!p.vis) continue;
+      const ang = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001));
+      if (!(--f.poseT > 0)) { f.pose = Math.hypot(f.vx, f.vd) > 0.05 ? (f.flee ? POSE.STRAIGHT : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = f.flee ? 8 : 16; f.water = waterAt(p.x, p.y); }
+      const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d) * 0.8), 'deep', f.sp, f.water);
+      ctx.save(); ctx.globalAlpha = FADE[f.att ? 1 : 0] * shadeMul(p) * (f.flee ? Math.max(0, 1 - f.flee / 90) : 1);
+      ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore();
+    }
+    // fish: pale see-through streak in 4 snapped poses (look taken from the original, our drawing)
+    if (f && S.enc) {
+      const p = toScreen(f.x, f.d);
+      if (p.vis) {
+        const ang = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001));                   // head-up = 0, clockwise
+        if (ROMSHADOW) { const sil = silhouette(S.enc.sp, S.enc.lb, ang, persp(f.d)); ctx.drawImage(sil, Math.round(p.x - sil.width / 2), Math.round(p.y - sil.height / 2)); }
+        else {
+          const turn = f.prevAng == null ? 0 : Math.atan2(Math.sin(ang - f.prevAng), Math.cos(ang - f.prevAng));
+          f.prevAng = ang; f.turn = (f.turn || 0) * 0.85 + turn;
+          if (!(--f.poseT > 0)) {
+            const moving = Math.hypot(f.vx, f.vd) > 0.05;
+            if (Math.abs(f.turn) > 0.35) { f.pose = POSE.HOOK; f.side = Math.sign(f.turn); f.poseT = 10; }
+            else { f.pose = moving ? (f.att > 1 ? POSE.CURVE : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = moving ? 14 + (f.att > 1 ? -6 : 0) : 30; }
+          }
+          if (f.poseT % 10 === 0 || !f.water) f.water = waterAt(p.x, p.y);
+          const st = streak(f.pose, f.side, ang, streakLen(S.enc.lb, persp(f.d) * 0.8), 'deep', S.enc.sp, f.water);
+          ctx.save(); ctx.globalAlpha = fadeStep(f) * shadeMul(p);
+          ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore();
+        }
+      }
+    }
+    // fight fish
+    let end = null;
+    if (S.mode === 'fight' && S.F) {
+      const F = S.F, p = toScreen(F.x, F.d), s = persp(F.d);
+      if (p.vis) {
+        if (F.jump && F.jump > 20) art('fx/jump', p.x - 24, p.y - 22, null);
+        else if (ROMSHADOW) {
+          const sil = silhouette(F.sp, F.lb, F.run ? Math.atan2(F.dir * k(F.d), 1) : Math.atan2(-F.x, -F.d), s);
+          ctx.drawImage(sil, Math.round(p.x - sil.width / 2), Math.round(p.y - sil.height / 2));
+        } else {
+          // snap to a new pose + angle every few frames: running = straight away, otherwise thrash (J / curl / curve)
+          if (!(F.poseT > 0)) {
+            const home = Math.atan2(-F.x, -F.d) + Math.PI;              // head pointing away from the boat
+            if (F.run) { F.pose = r() < 0.7 ? POSE.STRAIGHT : POSE.CURVE; F.ang = Math.atan2(F.dir * k(F.d), 1) + (r() - 0.5) * 0.4; F.poseT = 10 + Math.floor(r() * 12); }
+            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = home + (r() - 0.5) * 3; F.poseT = 6 + Math.floor(r() * 10); }
+            F.side = r() < 0.5 ? -1 : 1; F.water = waterAt(p.x, p.y);
+          }
+          F.poseT--;
+          const st = streak(F.pose, F.side, F.ang, streakLen(F.lb, s), 'hooked', F.sp, F.water);
+          ctx.save(); ctx.globalAlpha = FADE[2] * shadeMul(p); ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore();
+        }
+        // bubble puff at the head (where the hook is) — the only sign of the connection, no line drawn
+        if (getImage('fx/bubbles')) { const b = tintedFx(getImage('fx/bubbles')), fr = (S.frame >> 3) & 3; ctx.drawImage(b, fr * 128 + 48, 48, 32, 32, Math.round(p.x - 16), Math.round(p.y - 16), 32, 32); }
+        else { ctx.fillStyle = '#a8f0f0'; for (let i = 0; i < 5; i++) if (r() < 0.6) ctx.fillRect(Math.round(p.x + (r() - 0.5) * 7), Math.round(p.y + (r() - 0.5) * 6), 1, 1); }
+      }
+    }
+    // pads, flowers, stumps (+ ripple plane on deepwater scenes) go over fish shadows. A sunk lure is drawn
+    // before them (it can pass under pads); a lure on top or in the air after.
+    const lureNow = !(S.mode === 'fight' && S.F) && S.lure, sunk = lureNow && S.mode !== 'casting' && (S.lure.depth || 0) >= 0.5;
+    const drawLureNow = () => {
+      const L = S.lure, lift = S.mode === 'casting' ? Math.sin(L.t * Math.PI) * (18 + L.td * 0.5) : 0;
+      const end = toScreen(L.x, L.d, lift);
+      const crank = LURES[state.lureIdx].id === 'crank' && _img('fx/crankbait');
+      // F: mid-flight the lure is nearer the camera → drawn bigger (up to 2.5× at the top of the arc), whole-pixel steps
+      const big = S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1;
+      // heading from screen movement; water sampled every 10 frames under the lure
+      const gnd = { x: sceneX(L.x, L.d), y: sceneY(L.d) };    // heading from travel in scene space (no arc lift, no camera)
+      // slow reels move < 1 px a frame, so measure from an anchor and re-anchor every 1.5 px
+      if (L.sx == null) { L.sx = gnd.x; L.sy = gnd.y; }
+      if (Math.hypot(gnd.x - L.sx, gnd.y - L.sy) > 1.5) { L.row = rowFor(gnd.x - L.sx, gnd.y - L.sy); L.movedAt = S.frame; L.sx = gnd.x; L.sy = gnd.y; }
+      if (S.mode !== 'casting' && (S.frame % 10 === 0 || !L.water)) L.water = waterAt(end.x, end.y);
+      const moving = S.frame - (L.movedAt || -99) < 20, id = LURES[state.lureIdx].id;
+      if (end.vis && LURE_ART[id] && drawLure(id, end.x, end.y, L.row || 0, moving || S.mode === 'casting', { depthFt: L.depth || 0, water: L.water, scale: big, air: S.mode === 'casting', bed: S.sc.depthAt ? S.sc.depthAt(end.x + S.camX, end.y + S.camY) : 1 })) { /* drawn */ }
+      else if (end.vis) { ctx.save(); ctx.translate(Math.round(end.x), Math.round(end.y)); ctx.scale(big, big);
+        if (crank) { ctx.rotate(Math.atan2(L.x, L.d)); ctx.drawImage(crank, -4, -8); }
+        else art(`lures/${LURES[state.lureIdx].id}_s`, -4, -4, (x, y) => { ctx.fillStyle = state.color ? '#c0a060' : '#ff4040'; ctx.fillRect(x + 2, y + 2, 4, 4); });
+        ctx.restore(); }
+    };
+    if (sunk) drawLureNow();
+    drawObjects(S.sc, S.camX, S.camY, 0, U, S.frame, wind, W, 'over');
+    if (lureNow && !sunk) drawLureNow();
+    // foreground overlay (branches, near reeds) sits in front of lure / fish
+    if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, U); drawFg(S.sc, baseX(), b + U, U, PANEL); }
+    // split line: drawn once the action has left the player panel
+    if (split()) { ctx.fillStyle = '#000'; ctx.fillRect(0, U - 1, W, 3); }
+    // angler at 2× in the panel (rod under torso, head on top)
+    ctx.save(); ctx.scale(2, 2);
+    drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
+    ctx.restore();
+    // no fishing line drawn (as in the original): rod + tension meter carry the fight
+    // aim + power
+    if (S.mode === 'aim') {
+      const ax = W / 2 + Math.sin(S.aim) * 80, ay = U - 10 - Math.cos(S.aim) * 50;
+      ctx.strokeStyle = '#f0d060'; ctx.beginPath(); ctx.moveTo(W / 2, U + 6); ctx.lineTo(ax, ay); ctx.stroke();
+      ctx.fillStyle = '#f0d060'; ctx.fillRect(ax - 2, ay - 2, 5, 5);
+      box(8, U + 8, 18, 70, '#000', '#a0a8b0');
+      ctx.fillStyle = S.power > 0.85 ? '#ff4040' : '#40e060'; ctx.fillRect(11, U + 75 - S.power * 64, 12, S.power * 64);
+      if (S.notch != null) { ctx.fillStyle = '#ff2020'; ctx.fillRect(8, Math.round(U + 75 - S.notch * 64), 18, 2); }   // let go here for the X
+      text('PWR', 6, U - 4, '#fff');
+    }
+    if (S.mode === 'aim' && S.mark) {                          // the X
+      const p = toScreen(S.mark.x, S.mark.d);
+      if (p.vis) { ctx.fillStyle = (S.marking && (S.frame & 16)) ? '#ffffff' : '#ff2020';
+        for (let i = -3; i <= 3; i++) { ctx.fillRect(Math.round(p.x) + i, Math.round(p.y) + i, 1, 1); ctx.fillRect(Math.round(p.x) + i, Math.round(p.y) - i, 1, 1); } }
+    }
+    // HUD
+    topHud(S.tempF);
+    const L = S.lure, ft = S.mode === 'fight' && S.F ? Math.hypot(S.F.x, S.F.d) : L ? Math.hypot(L.x, L.d) : 0;
+    if (S.mode !== 'aim') {
+      box(2, H - 46, 70, 44, '#102060', '#4090e0');
+      text('LINE', 8, H - 42); text(`${ft.toFixed(1)}FT`, 8, H - 32, '#f0d060');
+      text('DEPTH', 8, H - 22); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 8, H - 12, '#f0d060');
+    }
+    box(W - 74, H - 46, 72, 44);
+    art(`lures/${LURES[state.lureIdx].id}`, W - 68, H - 42, (x, y) => { ctx.fillStyle = state.color ? '#c0a060' : '#f04040'; ctx.fillRect(x + 14, y + 8, 32, 10); });
+    text(LURES[state.lureIdx].name.slice(0, 11), W - 71, H - 12);
+    { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 20, H - 42, n ? '#f0d060' : '#ff4040'); }
+    if (['retrieve', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
+    const hint = S.marking ? 'WASD MOVE THE X  Q DONE  HOLD SPACE' : { aim: 'A/D AIM  Q MARK  HOLD SPACE TO CAST', retrieve: 'SPACE REEL  TAP TO TWITCH', fight: 'S UP  W DOWN  A/D VS THE RUN  SPACE REEL' }[S.mode];
+    if (hint && !pause.open) text(hint, W / 2 - hint.length * 3, 22, '#fff');
+    if (S.mode === 'bite') text('STRIKE! HOLD S!', W / 2 - 45, 60, (S.frame & 8) ? '#ff4040' : '#fff');
+    if (S.msgT > 0 && S.msg) text(S.msg, W / 2 - S.msg.length * 3, 40, '#f0d060');
+    pause.draw();
+  },
+};

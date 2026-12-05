@@ -1,0 +1,230 @@
+{
+  "frame_px": [
+    48,
+    48
+  ],
+  "line_tie_px": [
+    24,
+    24
+  ],
+  "atlas_rows_clockwise": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "atlas_columns": [
+    "neutral A",
+    "kick right",
+    "neutral B",
+    "kick left"
+  ],
+  "lures": {
+    "copper_spinner": {
+      "color": "lures/copper_spinner.png",
+      "shadow_mask": "shadows/copper_spinner.png",
+      "native_length_px": 14,
+      "frame_ms": 55,
+      "action": "blade turns and flashes"
+    },
+    "blue_minnow": {
+      "color": "lures/blue_minnow.png",
+      "shadow_mask": "shadows/blue_minnow.png",
+      "native_length_px": 17,
+      "frame_ms": 65,
+      "action": "short side-to-side dart"
+    },
+    "violet_jig": {
+      "color": "lures/violet_jig.png",
+      "shadow_mask": "shadows/violet_jig.png",
+      "native_length_px": 14,
+      "frame_ms": 85,
+      "action": "skirt flares and closes"
+    },
+    "frog_prop": {
+      "color": "lures/frog_prop.png",
+      "shadow_mask": "shadows/frog_prop.png",
+      "native_length_px": 15,
+      "frame_ms": 60,
+      "action": "paired props kick"
+    },
+    "green_stickbait": {
+      "color": "lures/green_stickbait.png",
+      "shadow_mask": "shadows/green_stickbait.png",
+      "native_length_px": 17,
+      "frame_ms": 65,
+      "action": "walks side to side"
+    },
+    "amber_crankbait": {
+      "color": "lures/amber_crankbait.png",
+      "shadow_mask": "shadows/amber_crankbait.png",
+      "native_length_px": 14,
+      "frame_ms": 55,
+      "action": "fast tight wobble"
+    },
+    "ribbon_worm": {
+      "color": "lures/ribbon_worm.png",
+      "shadow_mask": "shadows/ribbon_worm.png",
+      "native_length_px": 18,
+      "frame_ms": 80,
+      "action": "tail follows head in an S"
+    },
+    "willow_spinnerbait": {
+      "color": "lures/willow_spinnerbait.png",
+      "shadow_mask": "shadows/willow_spinnerbait.png",
+      "native_length_px": 17,
+      "frame_ms": 55,
+      "action": "silver blades flutter"
+    },
+    "popper": {
+      "color": "lures/popper.png",
+      "shadow_mask": "shadows/popper.png",
+      "native_length_px": 15,
+      "frame_ms": 70,
+      "action": "short cup pop and pause"
+    },
+    "rattle_bait": {
+      "color": "lures/rattle_bait.png",
+      "shadow_mask": "shadows/rattle_bait.png",
+      "native_length_px": 15,
+      "frame_ms": 55,
+      "action": "rattle shimmy"
+    },
+    "lipless": {
+      "color": "lures/lipless.png",
+      "shadow_mask": "shadows/lipless.png",
+      "native_length_px": 16,
+      "frame_ms": 55,
+      "action": "tight flank roll"
+    },
+    "inline_spinner": {
+      "color": "lures/inline_spinner.png",
+      "shadow_mask": "shadows/inline_spinner.png",
+      "native_length_px": 16,
+      "frame_ms": 55,
+      "action": "narrow blade flash"
+    },
+    "grub": {
+      "color": "lures/grub.png",
+      "shadow_mask": "shadows/grub.png",
+      "native_length_px": 15,
+      "frame_ms": 75,
+      "action": "curled tail pulses"
+    },
+    "buzzbait": {
+      "color": "lures/buzzbait.png",
+      "shadow_mask": "shadows/buzzbait.png",
+      "native_length_px": 18,
+      "frame_ms": 50,
+      "action": "surface prop flicker"
+    },
+    "crawdad": {
+      "color": "lures/crawdad.png",
+      "shadow_mask": "shadows/crawdad.png",
+      "native_length_px": 16,
+      "frame_ms": 85,
+      "action": "claws kick on hop"
+    },
+    "tube": {
+      "color": "lures/tube.png",
+      "shadow_mask": "shadows/tube.png",
+      "native_length_px": 15,
+      "frame_ms": 75,
+      "action": "fringe flares"
+    }
+  },
+  "fx": {
+    "entry": {
+      "file": "fx/entry.png",
+      "frame_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "columns": 6,
+      "rows": [
+        "all"
+      ],
+      "frame_ms": 65
+    },
+    "idle": {
+      "file": "fx/idle.png",
+      "frame_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "columns": 4,
+      "rows": [
+        "all"
+      ],
+      "frame_ms": 120
+    },
+    "wake": {
+      "file": "fx/wake.png",
+      "frame_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "columns": 4,
+      "rows": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "frame_ms": 60
+    },
+    "bubbles": {
+      "file": "fx/bubbles.png",
+      "frame_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "columns": 4,
+      "rows": [
+        "all"
+      ],
+      "frame_ms": 80
+    }
+  },
+  "depth_presets": {
+    "surface": {
+      "local_water_mix": 0.1,
+      "example_floor_shadow_offset_y_px": 0,
+      "example_floor_shadow_opacity": 0.53
+    },
+    "shallow": {
+      "local_water_mix": 0.38,
+      "example_floor_shadow_offset_y_px": 3,
+      "example_floor_shadow_opacity": 0.3
+    },
+    "deep": {
+      "local_water_mix": 0.67,
+      "example_floor_shadow_offset_y_px": 1,
+      "example_floor_shadow_opacity": 0.1
+    }
+  }
+}

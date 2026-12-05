@@ -1,0 +1,146 @@
+// Cloudflare Worker (free tier) — build with: node tools/build-worker.mjs → server/worker.js (paste that into the dashboard).
+// Bindings (wrangler.toml or dashboard): Durable Object classes Tournament + Index (SQLite-backed).
+//
+// Routes
+//   GET  /ws?tid&id              presence websocket (positions + catch feed)
+//   POST /cast  {tid,id,spotId,lureIdx,color}         one encounter roll per cast at that POI; server decides species + weight
+//   POST /land  {tid,id,name,look,fishId}             records a landed fish
+//   GET  /me?tid&id              my catches today
+//   GET  /board?tid              leaderboard (best 5 per angler)
+//   GET  /pending?id             latest closed tournament this angler played and hasn't seen
+//   POST /ack   {id,tid}
+
+/*@@SHARED@@*/
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...CORS } });
+const bad = (m, s = 400) => json({ error: m }, s);
+const isTid = t => /^\d{4}-\d{2}-\d{2}$/.test(t || '');
+const isId = t => typeof t === 'string' && t.length > 0 && t.length <= 64;
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^\/\.proxy/, '');
+    let body = null;
+    if (req.method === 'POST') { try { body = await req.json(); } catch { return bad('json'); } }
+    const q = k => url.searchParams.get(k) || (body && body[k]);
+    if (path === '/pending' || path === '/ack') {
+      const id = q('id'); if (!isId(id)) return bad('id');
+      return env.INDEX.get(env.INDEX.idFromName('index')).fetch(new Request('https://x' + path, { method: 'POST', body: JSON.stringify({ id, tid: q('tid') }) }));
+    }
+    const tid = q('tid'); if (!isTid(tid)) return bad('tid');
+    const stub = env.TOURNAMENT.get(env.TOURNAMENT.idFromName(tid));
+    if (path === '/ws') return stub.fetch(req);
+    return stub.fetch(new Request('https://x' + path, { method: 'POST', body: JSON.stringify({ ...(body || {}), tid, id: q('id') }) }));
+  },
+};
+
+export class Tournament {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS hooks (fish_id TEXT PRIMARY KEY, player TEXT, sp INT, cls INT, lb REAL, stamina INT, t INT, landed INT DEFAULT 0)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS catches (player TEXT, name TEXT, sp INT, lb REAL, t INT, look TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS lastHook (player TEXT PRIMARY KEY, t INT)`);
+  }
+  open(tid) { return tournamentId(Date.now()) === tid; }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/ws') return this.ws(req, url);
+    const b = await req.json();
+    const now = Date.now();
+    if (url.pathname === '/cast') {
+      if (!this.open(b.tid)) return bad('closed', 409);
+      if (!isId(b.id)) return bad('id');
+      const lureIdx = b.lureIdx | 0, color = b.color ? 1 : 0;
+      const lakeId = lakeFor(b.tid), spot = spotById(lakeId, String(b.spotId || ''));
+      if (lureIdx < 0 || lureIdx >= LURES.length || !spot) return bad('args');
+      const last = this.sql.exec(`SELECT t FROM lastHook WHERE player=?`, b.id).toArray()[0];
+      if (last && now - last.t < 2500) return bad('slow down', 429);
+      this.sql.exec(`INSERT OR REPLACE INTO lastHook VALUES (?,?)`, b.id, now);
+      const hour = localParts(now).h;
+      const tempF = waterTemp(lakeId, spot, hour, weatherFor(b.tid), b.tid);
+      const f = rollCast({ lakeId, spotId: spot.id, lureIdx, color, tempF, hour }, crypto.getRandomValues(new Uint32Array(1))[0]);
+      if (!f) return json({ none: true, spot: spot.id, tempF });
+      const fishId = crypto.randomUUID();
+      this.sql.exec(`INSERT INTO hooks VALUES (?,?,?,?,?,?,?,0)`, fishId, b.id, f.sp, f.cls, f.lb, f.stamina, now);
+      return json({ fishId, ...f, spot: spot.id, tempF });
+    }
+    if (url.pathname === '/land') {
+      if (!this.open(b.tid)) return bad('closed', 409);
+      const h = this.sql.exec(`SELECT * FROM hooks WHERE fish_id=? AND player=?`, b.fishId, b.id).toArray()[0];
+      if (!h || h.landed) return bad('unknown fish', 404);
+      const minMs = minFightMs(h.stamina) - 500;                   // from the cast; small allowance for latency
+      if (now - h.t < minMs) return bad('too fast', 409);
+      if (now - h.t > 10 * 60000) return bad('expired', 410);
+      const name = String(b.name || 'ANGLER').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 12) || 'ANGLER';
+      this.sql.exec(`UPDATE hooks SET landed=1 WHERE fish_id=?`, b.fishId);
+      const look = String(b.look || '').replace(/[^a-z0-9_\/|]/g, '').slice(0, 64);
+      this.sql.exec(`INSERT INTO catches VALUES (?,?,?,?,?,?)`, b.id, name, h.sp, h.lb, now, look);
+      await this.env.INDEX.get(this.env.INDEX.idFromName('index')).fetch(new Request('https://x/played', { method: 'POST', body: JSON.stringify({ id: b.id, tid: b.tid }) }));
+      const c = { sp: h.sp, lb: h.lb, name: SPECIES[h.sp].name, at: now };
+      this.broadcast({ t: 'catch', id: b.id, who: name, ...c });
+      return json({ ok: true, catch: c });
+    }
+    if (url.pathname === '/me') return json({ catches: this.sql.exec(`SELECT sp, lb, t AS at FROM catches WHERE player=? ORDER BY t`, b.id).toArray() });
+    if (url.pathname === '/board') return json(this.board(b.tid));
+    return bad('route', 404);
+  }
+
+  board(tid) {
+    const rows = this.sql.exec(`SELECT player, name, sp, lb, look FROM catches`).toArray()
+      .map(r => ({ ...r, score: scoreLb(r) })).sort((a, b) => b.score - a.score);
+    const by = new Map();
+    let bonus = null;   // side award: heaviest non-bass fish of the day
+    for (const r of rows) {
+      const e = by.get(r.player) || { id: r.player, name: r.name, look: r.look, fish: 0, total: 0, big: 0 };
+      if (e.fish < RULES.scoreFish) { e.fish++; e.total += r.score; }
+      if (isBass(r.sp)) e.big = Math.max(e.big, r.lb);
+      if (!isBass(r.sp) && (!bonus || r.lb > bonus.lb)) bonus = { id: r.player, name: r.name, species: SPECIES[r.sp].name, lb: r.lb };
+      e.name = r.name; by.set(r.player, e);
+    }
+    const list = [...by.values()].map(e => ({ ...e, total: Math.round(e.total * 10) / 10 }))
+      .sort((a, b) => b.total - a.total || b.big - a.big);
+    return { tid, closed: !this.open(tid), lake: lakeFor(tid), rows: list, bonus };
+  }
+
+  // ---- presence (hibernating websockets) ----
+  ws(req, url) {
+    if (req.headers.get('upgrade') !== 'websocket') return bad('upgrade', 426);
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], [url.searchParams.get('id') || 'anon']);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  webSocketMessage(ws, msg) {
+    let m; try { m = JSON.parse(msg); } catch { return; }
+    if (m.t !== 'pos') return;
+    const id = this.ctx.getTags(ws)[0];
+    const out = JSON.stringify({ t: 'pos', id, name: String(m.name || '').slice(0, 12), boat: m.boat | 0, x: +m.x || 0, y: +m.y || 0, a: +m.a || 0, mode: String(m.mode || '').slice(0, 10) });
+    for (const o of this.ctx.getWebSockets()) if (o !== ws) try { o.send(out); } catch {}
+  }
+  webSocketClose(ws) { const id = this.ctx.getTags(ws)[0]; this.broadcast({ t: 'bye', id }, ws); }
+  broadcast(m, except) { const s = JSON.stringify(m); for (const o of this.ctx.getWebSockets()) if (o !== except) try { o.send(s); } catch {} }
+}
+
+// Who played which tournament, and which weigh-ins they have seen.
+export class Index {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS played (player TEXT, tid TEXT, seen INT DEFAULT 0, PRIMARY KEY (player, tid))`);
+  }
+  async fetch(req) {
+    const url = new URL(req.url), b = await req.json();
+    if (url.pathname === '/played') { this.sql.exec(`INSERT OR IGNORE INTO played (player, tid) VALUES (?,?)`, b.id, b.tid); return json({ ok: true }); }
+    if (url.pathname === '/ack') { this.sql.exec(`UPDATE played SET seen=1 WHERE player=? AND tid=?`, b.id, b.tid); return json({ ok: true }); }
+    if (url.pathname === '/pending') {
+      const cur = tournamentId(Date.now());
+      const row = this.sql.exec(`SELECT tid FROM played WHERE player=? AND seen=0 AND tid<? ORDER BY tid DESC LIMIT 1`, b.id, cur).toArray()[0];
+      if (!row) return json({});
+      const t = this.env.TOURNAMENT.get(this.env.TOURNAMENT.idFromName(row.tid));
+      return t.fetch(new Request('https://x/board', { method: 'POST', body: JSON.stringify({ tid: row.tid }) }));
+    }
+    return bad('route', 404);
+  }
+}

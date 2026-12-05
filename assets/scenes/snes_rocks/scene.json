@@ -1,0 +1,17 @@
+{
+ "source": "Lake-Video-Art-Handoff (test)",
+ "objects": [
+  {
+   "file": "20-upper-stones.png",
+   "x": 8,
+   "y": 0,
+   "type": "static"
+  },
+  {
+   "file": "21-rock-pile.png",
+   "x": 560,
+   "y": 80,
+   "type": "static"
+  }
+ ]
+}

@@ -1,0 +1,360 @@
+{
+  "version": 2,
+  "coordinates": "Top left. Draw torso then head at the same integer origin. Both parts use transparent padding.",
+  "views": {
+    "front": {
+      "canvas": [
+        100,
+        96
+      ],
+      "bottom_center": [
+        50,
+        96
+      ]
+    },
+    "rear": {
+      "canvas": [
+        50,
+        48
+      ],
+      "bottom_center": [
+        25,
+        48
+      ]
+    }
+  },
+  "roster": [
+    {
+      "id": "angler_01",
+      "name": "Tournament Cap",
+      "head_id": "ball_cap",
+      "torso_id": "tournament_vest",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/ball_cap/default/front.png",
+          "rear_head": "sprites/ball_cap/default/rear.png",
+          "front_torso": "sprites/tournament_vest/default/front.png",
+          "rear_torso": "sprites/tournament_vest/default/rear.png"
+        },
+        "alternate": {
+          "front_head": "sprites/ball_cap/alternate/front.png",
+          "rear_head": "sprites/ball_cap/alternate/rear.png",
+          "front_torso": "sprites/tournament_vest/alternate/front.png",
+          "rear_torso": "sprites/tournament_vest/alternate/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_02",
+      "name": "Boonie Guide",
+      "head_id": "boonie_beard",
+      "torso_id": "field_vest",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/boonie_beard/default/front.png",
+          "rear_head": "sprites/boonie_beard/default/rear.png",
+          "front_torso": "sprites/field_vest/default/front.png",
+          "rear_torso": "sprites/field_vest/default/rear.png"
+        },
+        "alternate": {
+          "front_head": "sprites/boonie_beard/alternate/front.png",
+          "rear_head": "sprites/boonie_beard/alternate/rear.png",
+          "front_torso": "sprites/field_vest/alternate/front.png",
+          "rear_torso": "sprites/field_vest/alternate/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_03",
+      "name": "Visor & Ponytail",
+      "head_id": "visor_ponytail",
+      "torso_id": "windbreaker",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/visor_ponytail/default/front.png",
+          "rear_head": "sprites/visor_ponytail/default/rear.png",
+          "front_torso": "sprites/windbreaker/default/front.png",
+          "rear_torso": "sprites/windbreaker/default/rear.png"
+        },
+        "alternate": {
+          "front_head": "sprites/visor_ponytail/alternate/front.png",
+          "rear_head": "sprites/visor_ponytail/alternate/rear.png",
+          "front_torso": "sprites/windbreaker/alternate/front.png",
+          "rear_torso": "sprites/windbreaker/alternate/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_04",
+      "name": "Rain Slicker",
+      "head_id": "knit_cap",
+      "torso_id": "rain_slicker",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/knit_cap/default/front.png",
+          "rear_head": "sprites/knit_cap/default/rear.png",
+          "front_torso": "sprites/rain_slicker/default/front.png",
+          "rear_torso": "sprites/rain_slicker/default/rear.png"
+        },
+        "alternate": {
+          "front_head": "sprites/knit_cap/alternate/front.png",
+          "rear_head": "sprites/knit_cap/alternate/rear.png",
+          "front_torso": "sprites/rain_slicker/alternate/front.png",
+          "rear_torso": "sprites/rain_slicker/alternate/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_05",
+      "name": "Mirrored Shield",
+      "head_id": "curls_shield",
+      "torso_id": "corduroy",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/curls_shield/default/front.png",
+          "rear_head": "sprites/curls_shield/default/rear.png",
+          "front_torso": "sprites/corduroy/default/front.png",
+          "rear_torso": "sprites/corduroy/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_06",
+      "name": "Lakeside Blue",
+      "head_id": "low_ponytail",
+      "torso_id": "tie_shoulder_top",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/low_ponytail/default/front.png",
+          "rear_head": "sprites/low_ponytail/default/rear.png",
+          "front_torso": "sprites/tie_shoulder_top/default/front.png",
+          "rear_torso": "sprites/tie_shoulder_top/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_07",
+      "name": "Cold Front",
+      "head_id": "hood_beanie",
+      "torso_id": "winter_parka",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/hood_beanie/default/front.png",
+          "rear_head": "sprites/hood_beanie/default/rear.png",
+          "front_torso": "sprites/winter_parka/default/front.png",
+          "rear_torso": "sprites/winter_parka/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_08",
+      "name": "Hibiscus",
+      "head_id": "straw_hat",
+      "torso_id": "hawaiian",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/straw_hat/default/front.png",
+          "rear_head": "sprites/straw_hat/default/rear.png",
+          "front_torso": "sprites/hawaiian/default/front.png",
+          "rear_torso": "sprites/hawaiian/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_09",
+      "name": "Fly Guide",
+      "head_id": "short_waves",
+      "torso_id": "fly_vest",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/short_waves/default/front.png",
+          "rear_head": "sprites/short_waves/default/rear.png",
+          "front_torso": "sprites/fly_vest/default/front.png",
+          "rear_torso": "sprites/fly_vest/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_10",
+      "name": "Marina Crew",
+      "head_id": "balding_beard",
+      "torso_id": "stripe_workshirt",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/balding_beard/default/front.png",
+          "rear_head": "sprites/balding_beard/default/rear.png",
+          "front_torso": "sprites/stripe_workshirt/default/front.png",
+          "rear_torso": "sprites/stripe_workshirt/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_11",
+      "name": "Red Tank",
+      "head_id": "sandy_crop",
+      "torso_id": "tank",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/sandy_crop/default/front.png",
+          "rear_head": "sprites/sandy_crop/default/rear.png",
+          "front_torso": "sprites/tank/default/front.png",
+          "rear_torso": "sprites/tank/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_12",
+      "name": "Aviator",
+      "head_id": "aviator_shades",
+      "torso_id": "open_vest",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/aviator_shades/default/front.png",
+          "rear_head": "sprites/aviator_shades/default/rear.png",
+          "front_torso": "sprites/open_vest/default/front.png",
+          "rear_torso": "sprites/open_vest/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_13",
+      "name": "Copper Creek",
+      "head_id": "copper_waves",
+      "torso_id": "rose_cardigan",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/copper_waves/default/front.png",
+          "rear_head": "sprites/copper_waves/default/rear.png",
+          "front_torso": "sprites/rose_cardigan/default/front.png",
+          "rear_torso": "sprites/rose_cardigan/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_14",
+      "name": "Ink & Ivory",
+      "head_id": "inked_hairline",
+      "torso_id": "ivory_knit",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/inked_hairline/default/front.png",
+          "rear_head": "sprites/inked_hairline/default/rear.png",
+          "front_torso": "sprites/ivory_knit/default/front.png",
+          "rear_torso": "sprites/ivory_knit/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_15",
+      "name": "Sasquatch",
+      "head_id": "sasquatch_mane",
+      "torso_id": "charcoal_fur",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/sasquatch_mane/default/front.png",
+          "rear_head": "sprites/sasquatch_mane/default/rear.png",
+          "front_torso": "sprites/charcoal_fur/default/front.png",
+          "rear_torso": "sprites/charcoal_fur/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_16",
+      "name": "Flint River",
+      "head_id": "flint_headband",
+      "torso_id": "ochre_hide",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/flint_headband/default/front.png",
+          "rear_head": "sprites/flint_headband/default/rear.png",
+          "front_torso": "sprites/ochre_hide/default/front.png",
+          "rear_torso": "sprites/ochre_hide/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_17",
+      "name": "Marsh Count",
+      "head_id": "bat_ears",
+      "torso_id": "marsh_cape",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/bat_ears/default/front.png",
+          "rear_head": "sprites/bat_ears/default/rear.png",
+          "front_torso": "sprites/marsh_cape/default/front.png",
+          "rear_torso": "sprites/marsh_cape/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_18",
+      "name": "Night Shift",
+      "head_id": "sidepart_fangs",
+      "torso_id": "petrol_collar",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/sidepart_fangs/default/front.png",
+          "rear_head": "sprites/sidepart_fangs/default/rear.png",
+          "front_torso": "sprites/petrol_collar/default/front.png",
+          "rear_torso": "sprites/petrol_collar/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_19",
+      "name": "Silver Shiner",
+      "head_id": "silver_waves",
+      "torso_id": "pearl_beads",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/silver_waves/default/front.png",
+          "rear_head": "sprites/silver_waves/default/rear.png",
+          "front_torso": "sprites/pearl_beads/default/front.png",
+          "rear_torso": "sprites/pearl_beads/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_20",
+      "name": "Old Flyhand",
+      "head_id": "bucket_wireframes",
+      "torso_id": "ivory_fly_vest",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/bucket_wireframes/default/front.png",
+          "rear_head": "sprites/bucket_wireframes/default/rear.png",
+          "front_torso": "sprites/ivory_fly_vest/default/front.png",
+          "rear_torso": "sprites/ivory_fly_vest/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_21",
+      "name": "Navy Polo",
+      "head_id": "oval_glasses",
+      "torso_id": "navy_polo",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/oval_glasses/default/front.png",
+          "rear_head": "sprites/oval_glasses/default/rear.png",
+          "front_torso": "sprites/navy_polo/default/front.png",
+          "rear_torso": "sprites/navy_polo/default/rear.png"
+        }
+      }
+    },
+    {
+      "id": "angler_22",
+      "name": "River Veteran",
+      "head_id": "white_crop",
+      "torso_id": "denim_rolls",
+      "colorways": {
+        "default": {
+          "front_head": "sprites/white_crop/default/front.png",
+          "rear_head": "sprites/white_crop/default/rear.png",
+          "front_torso": "sprites/denim_rolls/default/front.png",
+          "rear_torso": "sprites/denim_rolls/default/rear.png"
+        }
+      }
+    }
+  ]
+}

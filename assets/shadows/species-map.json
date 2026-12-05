@@ -1,0 +1,36 @@
+{
+  "species": {
+    "largemouth_bass": "shadows/species/largemouth_bass.png",
+    "smallmouth_bass": "shadows/species/smallmouth_bass.png",
+    "spotted_bass": "shadows/species/spotted_bass.png",
+    "northern_pike": "shadows/species/northern_pike.png",
+    "walleye": "shadows/species/walleye.png",
+    "black_crappie": "shadows/species/black_crappie.png",
+    "bluegill": "shadows/species/bluegill.png",
+    "catfish": "shadows/species/catfish.png",
+    "yellow_perch": "shadows/species/yellow_perch.png",
+    "rock_bass": "shadows/species/rock_bass.png"
+  },
+  "group_defaults": {
+    "bass": "largemouth_bass",
+    "long": "northern_pike",
+    "deep": "black_crappie",
+    "cat": "catfish"
+  },
+  "frame_px": [
+    256,
+    256
+  ],
+  "pivot_px": [
+    128,
+    128
+  ],
+  "spine_px": 120,
+  "pose_order": [
+    "straight",
+    "slight",
+    "curve",
+    "hook",
+    "curl"
+  ]
+}

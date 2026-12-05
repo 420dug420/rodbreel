@@ -1,0 +1,15 @@
+# Lake 01 · lures in water
+
+Use the base color atlas and its matching white silhouette for each lure. Each row is one heading; four adjacent 48 × 48 cells form a short loop. Row order is N, NE, E, SE, S, SW, W, NW. Keep the line tied to pixel (24,24). The sprite trails behind that point. Native nose-to-tail lengths are 14–18 pixels. Use nearest-neighbor display. atlas.json gives timings, coordinates and effect layouts. Pose changes and pauses sell a fast twitch better than stretching the entire sprite. The lengths, timings and depth presets are art choices.
+
+## What gives the reference depth
+
+The supplied in-water still puts a tiny warm lure against broad patches of dark green. Fine horizontal marks pass over larger, softer-looking areas of weeds and silt. The tackle-box colors identify the lure; the small, water-tinted silhouette carries the retrieve. The sampled tackle and lake frames are near 15:40–16:30 at https://youtu.be/mdrBb7emOUw?t=969. The stills establish appearance; retrieve speeds in this pack are suggested timings.
+
+1. Draw a stationary lakebed and submerged weeds first. Use broad value patches for sand or drop-offs. Over that, give only the surface a one-pixel horizontal drift and occasional short glints. This separates the two planes even while the lure is still.
+2. Sample a small average of the local water around the lure from the water-only plate. Blend the lure toward that color by about 10% at the surface, 38% in shallows, and 67% at depth. In stained water move the mix higher; leave one distinguishing bright cluster at shallow depth. These are starting values. The three pre-tinted atlas sets use sample water #214941. Prefer local sampling where possible.
+3. The white shadow files are opacity masks. Tint the projected shadow a darker version of the local bottom. Choose offset and softness from the lure's height above the visible bed and the light direction. A near-bed shadow sits close; a raised lure casts a softer, offset shadow. Fade it away when the bed disappears. A submerged lure's visible colored body and its cast shadow are separate draws. Example offsets are illustrative, not a depth law.
+4. On entry play one expanding ring. A surface retrieve trails the V wake opposite the line tie's movement. Use the idle ring for occasional twitches at rest. Once the lure dives, use a short, faint bubble cluster on a jerk; reserve surface rings for actual surface contact. Fade curved rings by breaking their arcs instead of adding a smooth blur.
+5. Draw surface glints and pads after submerged objects so a lure can travel under them. A line entering the water can change from a crisp dry segment to a dim, broken submerged segment at the contact point. Keep that contact ring separate from the lure if the lure is deep.
+
+Lure-Depth-Retrieve.gif shows one crankbait through the same route three times simultaneously. Surface has a wake, shallow has intermittent bubbles and a projected shadow, and deep has stronger water tint with a lost bottom shadow. This is an art-only handoff.

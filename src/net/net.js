@@ -1,0 +1,84 @@
+// Server link. Online: Cloudflare worker (server/worker.js). Offline: same API answered locally.
+import { CONFIG } from '../config.js';
+import { state } from '../state.js';
+import { rollCast } from '../shared/bite.js';
+import { spotById, OPEN_WATER } from '../shared/lakes.js';
+import { waterTemp } from '../shared/bite.js';
+import { SPECIES, scoreLb, isBass } from '../shared/rules.js';
+
+export const others = new Map();   // id → { name, boat, x, y, a, mode, t }
+let ws = null, lastSend = 0;
+
+export const online = () => !!CONFIG.WORKER_URL;
+
+async function api(path, body) {
+  const r = await fetch(CONFIG.WORKER_URL + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ---- presence ----
+export function connect() {
+  if (!online()) return;
+  const url = CONFIG.WORKER_URL.replace(/^http/, 'ws') + `/ws?tid=${state.tid}&id=${encodeURIComponent(state.profile.id)}`;
+  ws = new WebSocket(url);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'pos') others.set(m.id, { ...others.get(m.id), ...m, seen: performance.now() });
+    if (m.t === 'bye') others.delete(m.id);
+    if (m.t === 'catch') onCatchFeed && onCatchFeed(m);
+  };
+  ws.onclose = () => setTimeout(connect, 3000);
+}
+export let onCatchFeed = null;
+export function setCatchFeed(fn) { onCatchFeed = fn; }
+export function sendPresence(mode) {
+  if (!ws || ws.readyState !== 1) return;
+  const now = performance.now();
+  if (now - lastSend < 1000 / CONFIG.PRESENCE_HZ) return;
+  lastSend = now;
+  const b = state.boat, p = state.profile;
+  ws.send(JSON.stringify({ t: 'pos', name: p.name, look: p.look, x: Math.round(b.x), y: Math.round(b.y), a: +b.a.toFixed(2), v: +b.v.toFixed(2), mode }));
+}
+export function prune() { const now = performance.now(); for (const [k, v] of others) if (now - v.seen > 10000) others.delete(k); }
+
+// ---- fish ----
+// cast(): one encounter roll for where the lure landed (server decides species + weight). land(): report it landed.
+const localHooks = new Map();
+export async function cast({ spotId, lureIdx, color }) {
+  if (online()) return api('/cast', { tid: state.tid, id: state.profile.id, spotId, lureIdx, color });
+  const spot = spotById(state.lakeId, spotId) || OPEN_WATER, hour = state.localHour();
+  const tempF = waterTemp(state.lakeId, spot, hour, state.weather, state.tid);
+  const seed = (Math.random() * 2 ** 32) >>> 0;
+  const f = rollCast({ lakeId: state.lakeId, spotId: spot.id, lureIdx, color, tempF, hour }, seed);
+  if (!f) return { none: true, spot: spot.id, tempF };
+  const fishId = 'L' + seed;
+  localHooks.set(fishId, f);
+  return { fishId, ...f, spot: spot.id, tempF };
+}
+export async function land(fishId) {
+  if (online()) return api('/land', { tid: state.tid, id: state.profile.id, name: state.profile.name, look: `${state.profile.look.head}|${state.profile.look.outfit}`, fishId });
+  const f = localHooks.get(fishId); localHooks.delete(fishId);
+  const c = { sp: f.sp, lb: f.lb, name: SPECIES[f.sp].name, at: Date.now() };
+  const all = JSON.parse(localStorage.getItem('bassgame.local.' + state.tid) || '[]'); all.push(c);
+  try { localStorage.setItem('bassgame.local.' + state.tid, JSON.stringify(all)); } catch {}
+  return { ok: true, catch: c };
+}
+export async function myCatches() {
+  if (online()) return (await api(`/me?tid=${state.tid}&id=${encodeURIComponent(state.profile.id)}`)).catches;
+  try { return JSON.parse(localStorage.getItem('bassgame.local.' + state.tid) || '[]'); } catch { return []; }
+}
+export async function leaderboard(tid) {
+  if (online()) return api(`/board?tid=${tid}`);
+  const c = (() => { try { return JSON.parse(localStorage.getItem('bassgame.local.' + tid) || '[]'); } catch { return []; } })();
+  const best = [...c].sort((a, b) => scoreLb(b) - scoreLb(a)).slice(0, 5);
+  const bass = c.filter(x => isBass(x.sp)), other = c.filter(x => !isBass(x.sp)).sort((a, b) => b.lb - a.lb)[0];
+  return { tid, closed: false, bonus: other ? { id: state.profile.id, name: state.profile.name, species: SPECIES[other.sp].name, lb: other.lb } : null,
+    rows: [{ id: state.profile.id, name: state.profile.name, look: `${state.profile.look.head}|${state.profile.look.outfit}`, total: Math.round(best.reduce((s, x) => s + scoreLb(x), 0) * 10) / 10, fish: best.length, big: Math.max(0, ...bass.map(x => x.lb)) }] };
+}
+// results of a closed tournament the player took part in and hasn't seen yet
+export async function pendingWeighIn() {
+  if (!online()) return null;
+  return api(`/pending?id=${encodeURIComponent(state.profile.id)}`).catch(() => null);
+}
+export async function ackWeighIn(tid) { if (online()) return api('/ack', { id: state.profile.id, tid }).catch(() => null); }

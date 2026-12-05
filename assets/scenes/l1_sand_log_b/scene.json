@@ -1,0 +1,1 @@
+{"format": 2, "source": "fishing/sand_log/b", "size": [960, 320], "objects": [{"asset": "scenes/art-bank/drift-160-345-0", "x": 202, "y": 30, "type": "float", "pivot": [80, 32], "feature": "drift"}, {"asset": "scenes/art-bank/drift-96-0-0", "x": 416, "y": 83, "type": "float", "pivot": [48, 16], "feature": "drift"}]}

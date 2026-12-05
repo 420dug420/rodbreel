@@ -1,0 +1,16 @@
+name = "bassgame"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+[[durable_objects.bindings]]
+name = "TOURNAMENT"
+class_name = "Tournament"
+
+[[durable_objects.bindings]]
+name = "INDEX"
+class_name = "Index"
+
+# SQLite-backed Durable Objects are available on the free Workers plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Tournament", "Index"]

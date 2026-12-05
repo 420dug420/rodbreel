@@ -1,0 +1,17 @@
+{
+ "source": "Lake-Video-Art-Handoff (test)",
+ "objects": [
+  {
+   "file": "20-west-pads-and-cover.png",
+   "x": 0,
+   "y": 0,
+   "type": "static"
+  },
+  {
+   "file": "21-east-pads-and-cover.png",
+   "x": 696,
+   "y": 0,
+   "type": "static"
+  }
+ ]
+}

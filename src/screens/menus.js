@@ -1,0 +1,141 @@
+// Caught fish, tackle box, livewell, weigh-in.
+import { ctx, text, box, input, go, art, wrap } from '../engine.js';
+import { CONFIG } from '../config.js';
+import { state } from '../state.js';
+import { LURES, COLORS } from '../shared/tackle.js';
+import { SPECIES, RULES, scoreLb, isBass } from '../shared/rules.js';
+import { myCatches, leaderboard, ackWeighIn } from '../net/net.js';
+import { drawFront } from '../players.js';
+import { lake } from '../lakemap.js';
+
+const W = CONFIG.W, H = CONFIG.H;
+const bg = () => { if (!art('ui/bg', 0, 0, null)) { ctx.fillStyle = '#2a2430'; ctx.fillRect(0, 0, W, H); } };
+const title = t => { text(t, W / 2 - t.length * 3, 8, '#f0d060'); };
+
+// ---------------- caught ----------------
+let C = null;
+export const caughtScreen = {
+  enter({ fish, res }) {
+    const c = res.catch; state.catches.push(c);
+    const lw = state.livewell(), rank = lw.findIndex(x => x === c) + 1;
+    C = { fish, c, rank, t: 0 }; window.__caught = (window.__caught || 0) + 1;
+  },
+  update() { C.t++; if (C.t > 30 && (input.pressed.A || input.pointer?.tap)) go(window.screens.fishing, { resume: true }); },
+  draw() {
+    bg(); title('FISH CAUGHT');
+    const sp = SPECIES[C.c.sp], b = state.boat;
+    // backdrop: the lake around the boat, 2x
+    ctx.save(); ctx.beginPath(); ctx.rect(24, 22, W - 48, 172); ctx.clip();
+    if (lake.img) ctx.drawImage(lake.img, b.x - (W - 48) / 4, b.y - 43, (W - 48) / 2, 86, 24, 22, W - 48, 172);
+    drawFront(state.profile.look, W / 2, 194, 2);
+    // held fish: assets/fish/<id>.png when the new fish art lands, else a placeholder sized by weight
+    const len = Math.min(150, 50 + C.c.lb * 5), fy = 150;
+    if (!art(`fish/${sp.id}`, W / 2 - len / 2, fy - 14, null)) {
+      ctx.fillStyle = '#6f7f3a'; ctx.beginPath(); ctx.ellipse(W / 2, fy, len / 2, 6 + len / 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(W / 2 + len / 2 - 4, fy); ctx.lineTo(W / 2 + len / 2 + 14, fy - 10); ctx.lineTo(W / 2 + len / 2 + 14, fy + 10); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.fillRect(W / 2 - len / 2 + 8, fy - 3, 3, 3);
+    }
+    ctx.restore();
+    box(W / 2 - 120, 200, 240, 76);
+    text(sp.name, W / 2 - 110, 208);
+    text('APPROX.WT:', W / 2 - 110, 220);
+    text(`${C.c.lb.toFixed(1)}LBS.`, W / 2 - 110, 232, '#f0d060');
+    if (!isBass(C.c.sp)) text(`BONUS FISH: COUNTS ${scoreLb(C.c).toFixed(1)}`, W / 2 - 110, 246, '#80c0ff');
+    text(C.rank ? `RANKED #${C.rank} IN YOUR LIVEWELL` : 'TOO SMALL FOR YOUR TOP 5', W / 2 - 110, 260, C.rank ? '#80ff80' : '#c0c0c0');
+  },
+};
+
+// ---------------- tackle box ----------------
+let T = { sel: 0, page: 0, pickColor: false, csel: 0, back: null };
+export const tackleScreen = {
+  enter({ back }) { T = { sel: state.lureIdx % 8, page: Math.floor(state.lureIdx / 8), pickColor: false, csel: state.color, back }; },
+  update() {
+    if (T.pickColor) {
+      if (input.pressed.left || input.pressed.right) T.csel ^= 1;
+      if (input.pressed.A) { state.lureIdx = T.page * 8 + T.sel; state.color = T.csel; go(T.back, { resume: true }); }
+      if (input.pressed.B) T.pickColor = false;
+      return;
+    }
+    if (input.pressed.left) T.sel = (T.sel + 7) % 8;
+    if (input.pressed.right) { if (T.sel % 4 === 3 && T.page === 0) { T.page = 1; T.sel -= 3; } else T.sel = (T.sel + 1) % 8; }
+    if (input.pressed.up || input.pressed.down) T.sel ^= 4;
+    if (input.pressed.L) T.page = 0; if (input.pressed.R) T.page = 1;
+    if (input.pressed.A && state.luresLeft(LURES[T.page * 8 + T.sel].id) > 0) T.pickColor = true;
+    if (input.pressed.B || input.pressed.MENU) go(T.back, { resume: true });
+  },
+  draw() {
+    bg(); title('TACKLE BOX');
+    for (let i = 0; i < 8; i++) {
+      const L = LURES[T.page * 8 + i]; if (!L) continue;
+      const x = 36 + (i % 4) * 80, y = 24 + Math.floor(i / 4) * 80;
+      box(x, y, 74, 74, '#2a3a2a', i === T.sel ? '#ffffff' : '#506050');
+      art(`lures/${L.id}`, x + 8, y + 10, (px, py) => { ctx.fillStyle = '#c04040'; ctx.fillRect(px + 16, py + 20, 26, 10); });
+      text(L.name.slice(0, 11), x + 37 - Math.min(11, L.name.length) * 3, y + 60, '#c0d0c0');
+      const left = state.luresLeft(L.id); text(`X${left}`, x + 56, y + 4, left ? '#f0d060' : '#ff4040');
+    }
+    text(T.page ? '< Q' : 'E >', T.page ? 4 : W - 24, 100, '#80c0ff');
+    const L = LURES[T.page * 8 + T.sel];
+    box(36, 196, W - 72, 72);
+    text(L.name + ':', 46, 206);
+    wrap(L.desc, 48).slice(0, 3).forEach((l, i) => text(l, 46, 220 + i * 12));
+    if (T.pickColor) {
+      box(W / 2 - 70, 120, 140, 40, '#102060', '#f0d060');
+      COLORS.forEach((c, i) => text((i === T.csel ? '>' : ' ') + c, W / 2 - 62 + i * 66, 136, i === T.csel ? '#fff' : '#8090b0'));
+    }
+  },
+};
+
+// ---------------- livewell ----------------
+let LW = { back: null, list: [] };
+export const livewellScreen = {
+  async enter({ back }) { LW = { back, list: state.livewell() }; try { state.catches = await myCatches(); LW.list = state.livewell(); } catch {} },
+  update() { if (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap) go(LW.back, { resume: true }); },
+  draw() {
+    bg(); title('LIVEWELL');
+    box(40, 26, W - 80, 170);
+    if (!LW.list.length) text('NOTHING YET. GO CATCH SOMETHING.', 56, 44);
+    LW.list.forEach((c, i) => { text(`${i + 1}. ${SPECIES[c.sp].name}`, 56, 44 + i * 22); text(`${scoreLb(c).toFixed(1)} LBS`, W - 120, 44 + i * 22, isBass(c.sp) ? '#f0d060' : '#80c0ff'); });
+    text(`TOTAL ${state.total().toFixed(1)} LBS`, 56, 170, '#80ff80');
+    text(`BEST ${RULES.scoreFish} COUNT. NON-BASS COUNT HALF.`, 56, 214, '#c0c0c0');
+    text(`${state.catches.length} CAUGHT TODAY`, 56, 228, '#c0c0c0');
+  },
+};
+
+// ---------------- weigh-in / leaderboard ----------------
+let WI = null;
+export const weighinScreen = {
+  async enter({ tid, live, back, results }) {
+    WI = { tid, live, back, rows: null, t: 0, results };
+    try { const b = results || await leaderboard(tid); WI.rows = b.rows; WI.closed = b.closed; WI.bonus = b.bonus; } catch { WI.rows = []; }
+  },
+  update() {
+    WI.t++;
+    if (WI.t > 30 && (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap)) {
+      if (!WI.live) ackWeighIn(WI.tid);
+      go(WI.back || window.screens.lake, { resume: true });
+    }
+  },
+  draw() {
+    bg(); title(WI.live ? 'STANDINGS' : 'WEIGH-IN RESULTS');
+    text(WI.tid, W / 2 - 30, 18, '#c0c0c0');
+    if (!WI.rows) { text('LOADING...', 100, 100); return; }
+    // reveal one row every 20 frames on the results show
+    const shown = WI.live ? WI.rows.length : Math.floor(WI.t / 20);
+    WI.rows.slice(0, 12).forEach((r, i) => {
+      if (i >= shown) return;
+      const y = 34 + i * 16, me = r.id === state.profile.id;
+      if (i < 3) art(`ui/medal_${i + 1}`, 14, y - 2, (x, yy) => { ctx.fillStyle = ['#f0d060', '#c0c0c0', '#c08040'][i]; ctx.fillRect(x + 2, yy + 2, 8, 8); });
+      text(`${i + 1}`, 30, y, me ? '#80ff80' : '#fff');
+      text(r.name.slice(0, 12), 48, y, me ? '#80ff80' : '#fff');
+      text(`${r.total.toFixed(1)}`, 140, y, '#f0d060');
+      text(`${r.fish}F BASS ${r.big.toFixed(1)}`, 180, y, '#a0a0c0');
+    });
+    // winner portrait
+    const top = WI.rows[0];
+    if (top && shown > 0 && top.look) { const [head, outfit] = top.look.split('|'); if (head && outfit) drawFront({ head, outfit }, W - 52, 132, 1); }
+    const mine = WI.rows.findIndex(r => r.id === state.profile.id);
+    if (mine >= 12) text(`YOU: #${mine + 1} ${WI.rows[mine].total.toFixed(1)} LBS`, 48, 236, '#80ff80');
+    if (WI.bonus && (WI.live || shown >= Math.min(12, WI.rows.length))) text(`BIG OTHER FISH: ${WI.bonus.name.slice(0, 12)} ${WI.bonus.species} ${WI.bonus.lb.toFixed(1)}`, 14, 252, '#80c0ff');
+    if (!WI.live && shown >= Math.min(12, WI.rows.length)) text('PRIZES: TOP 3 + BIG OTHER FISH', W / 2 - 90, 272, '#f0d060');
+  },
+};
