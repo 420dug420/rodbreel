@@ -414,27 +414,28 @@ function updateFight() {
     const St = style(F.sp), pick = r() * (St.shake + St.roll + 0.15);
     if (r() < 0.45 + St.shake * 0.3) { const c = pick < St.shake ? 'head_shake' : pick < St.shake + St.roll ? 'surface_roll' : 'tail_slap'; F.surf = startSurface(surfId(F), c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
   }
+  // A/D: the angler swings the rod to that side and leads the fish that way; heavier fish move less.
+  // Strain only builds while you crank into a run (scaled by weight below) and eases whenever you don't.
   let dT = 0;                                                  // tension change, % per second
+  const pull = 0.09 / Math.max(1, F.lb / 2.5);
+  if (rx) F.x += rx * pull * (F.run ? 0.5 : 1);
   if (F.run) {
-    const against = rx === -F.dir, withIt = rx === F.dir, turning = against && ry > 0;
-    if (withIt) dT -= 25;                                      // rod follows the fish: line goes slack
-    else if (turning) { dT += 6; F.runT--; }                   // right answer: rod against the run and up, the run ends sooner
-    else dT += against ? 3 : 10;
-    if (reeling) dT += 35;                                     // cranking into a run
-    if (ry < 0) dT -= 6;
-    const k2 = (turning ? 0.25 : 1) * style(F.sp).speed * F.tired;     // tired fish run slower
-    F.d += 0.12 * k2; F.x += F.dir * 0.12 * k2;                 // runs take line slowly (original: a few ft a second)
+    const against = rx === -F.dir;
+    if (against) F.runT--;                                     // leading it the other way ends the run sooner
+    dT += reeling ? 22 : -20;
+    const k2 = (against ? 0.5 : 1) * style(F.sp).speed * F.tired;     // tired fish run slower
+    F.d += 0.1 * k2; F.x += F.dir * 0.05 * k2;                 // runs take line slowly, mostly straight out (original)
   } else {
-    if (reeling) dT += 4;
-    if (ry > 0) dT += 5; else if (ry < 0) dT -= 4;
-    F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.05;           // wanders; no effect on tension
-    if (reeling && S.tension >= 0) { F.d -= 0.07; F.x *= 0.997; }   // ~4 ft/s while cranking: fights take a while, as in the original
+    dT += reeling ? -8 : -25;                                    // cranking a fish that isn't running doesn't strain the line
+    if (ry > 0) dT += 3; else if (ry < 0) dT -= 4;
+    F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.04;           // wanders
+    if (reeling) { F.d -= 0.07; F.x *= 0.997; }   // ~4 ft/s while cranking: fights take a while, as in the original
   }
   if (dT > 0) dT *= Math.max(0.1, Math.min(1.1, (F.lb - 1) / 7));    // small fish barely strain the line; 8 lb+ at full
-  S.tension = Math.max(-20, S.tension + dT / 60);
+  S.tension = Math.max(reeling ? 0 : -20, S.tension + dT / 60);   // reeling keeps the line tight (no slack)
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
   if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
-  if (S.tension < 0) { if (++F.slackT >= 300) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;
+  if (S.tension < 0 && !input.down.A) { if (++F.slackT >= 480) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 8 s without reeling
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = startSurface(surfId(F), 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
   if (F.d <= 6) { S.mode = 'landing'; if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
 }
@@ -442,6 +443,10 @@ function updateFight() {
 function anglerPose() {
   if (S.clip === 'cast') return poseAt('cast', ms());
   if (S.mode === 'aim') return S.power > 0 ? 'windup' : S.aim < -0.85 ? poseAt('hold_left', 0) : S.aim > 0.85 ? poseAt('hold_right', 0) : S.aim < -0.25 ? 'upper_left' : S.aim > 0.25 ? 'upper_right' : 'release';
+  if (S.mode === 'fight' && S.F && !S.rodX) {                  // fighting: rod follows the fish unless you lead it
+    const side = S.F.x < -4 ? -1 : S.F.x > 4 ? 1 : 0;
+    if (!input.down.A && side) return side < 0 ? 'upper_left' : 'upper_right';
+  }
   if (S.rodX < 0) return S.rodY > 0 ? 'upper_left' : poseAt('hold_left', 0);
   if (S.rodX > 0) return S.rodY > 0 ? 'upper_right' : poseAt('hold_right', 0);
   if ((S.mode === 'retrieve' || S.mode === 'fight') && input.down.A) return poseAt('reel', ms());
@@ -635,8 +640,11 @@ export const fishingScreen = {
           }
           F.poseT--;
           if (uwReady(SPECIES[F.sp].id)) {                               // sprite fish: turn smoothly toward the thrash heading, kick faster
-            const dA = Math.atan2(Math.sin(F.ang - (F.angS ?? F.ang)), Math.cos(F.ang - (F.angS ?? F.ang)));
-            F.angS = (F.angS ?? F.ang) + Math.max(-0.18, Math.min(0.18, dA)); F.uwRate = 0.6;
+            // as in the original: a steady heading with a little wobble — away (and to the side) on a run,
+            // otherwise nose toward the boat, being led in
+            const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
+            const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want)));
+            F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA)); F.uwRate = 0.6;
             drawUwFish(F, F.lb, p.x, p.y, F.angS, streakLen(F.lb, s), 1, F.water, dA, shadeMul(p));
           } else {
           const st = streak(F.pose, F.side, F.ang, streakLen(F.lb, s), 'hooked', F.sp, F.water, girthFor(F.lb));
