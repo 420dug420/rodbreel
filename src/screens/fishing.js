@@ -2,7 +2,7 @@
 // The angler stands in a bottom panel. When the lure leaves the panel, a black line splits the screen and the
 // upper view scrolls up the scene to follow the lure (then the fish). Cast distance = cast power.
 // Fish logic (ROM-derived): interest sum → attitude ladder (60/90) → strike roll → 1 s hookset → stamina-limited runs.
-import { ctx, text, ctext, box, input, go, art, getImage, hasArt, panel, title, UI, snapping } from '../engine.js';
+import { ctx, text, ctext, box, input, go, art, getImage, hasArt, panel, title, UI, snapping, textWidth } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, SPOTS } from '../shared/tackle.js';
@@ -624,20 +624,19 @@ export const fishingScreen = {
     drawFeed(6, 34, W - 40, U - 36);
     const L = S.lure, ft = S.mode === 'fight' && S.F ? Math.hypot(S.F.x, S.F.d) : L ? Math.hypot(L.x, L.d) : 0;
     if (S.mode !== 'aim') {
-      box(2, H - 46, 70, 44, '#102060', '#4090e0');
-      text('LINE', 9, H - 41, UI.dim); text(`${ft.toFixed(1)}FT`, 9, H - 31, UI.hi);
-      text('DEPTH', 9, H - 24, UI.dim); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 9, H - 15, UI.hi);
+      panel(2, H - 46, 92, 44);                                  // three aligned rows: label left, value right
+      const rows = [['LINE', `${ft.toFixed(1)}FT`, UI.hi], ['DEPTH', `${(L ? L.depth : 0).toFixed(1)}FT`, UI.hi],
+        ['WORK', S.fast ? 'FAST' : S.workGrade, S.workGrade === 'GOOD' ? '#80ff80' : S.workGrade === 'OK' ? UI.hi : '#ff8060']];
+      rows.forEach(([k, v, c], i) => { const y = H - 40 + i * 12; text(k, 9, y, UI.dim); text(v, 87 - textWidth(v), y, c); });
     }
     box(W - 74, H - 46, 72, 44);
     { const id = LURES[state.lureIdx].id, [ox, oy] = lureCentre(id, 2);
       ctx.save(); ctx.beginPath(); ctx.rect(W - 71, H - 43, 66, 26); ctx.clip();
       if (!drawLure(id, Math.round(W - 42 - ox * 2), Math.round(H - 30 - oy * 2), 2, false, { air: true, scale: 2 })) { ctx.fillStyle = '#f04040'; ctx.fillRect(W - 54, H - 34, 32, 10); }
       ctx.restore(); }
-    ctext(LURES[state.lureIdx].name.slice(0, 11), W - 38, H - 17, UI.cream);
+    ctext(LURES[state.lureIdx].name.slice(0, 11), W - 38, H - 14, UI.cream);
     { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 22, H - 41, n ? UI.hi : '#ff4040'); }
     if (['retrieve', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
-    const hint = S.marking ? 'WASD MOVE THE X  Q DONE  HOLD SPACE' : { aim: 'A/D AIM  Q MARK  HOLD SPACE TO CAST', retrieve: S.fast ? 'FAST REEL' : `SPACE REEL  A/D STEER  WORK: ${S.workGrade}`, casting: 'A/D CURVE THE CAST', fight: 'S UP  W DOWN  A/D VS THE RUN  SPACE REEL' }[S.mode];
-    if (hint && !pause.open) chip(hint, W / 2, 22, UI.cream, 'c');
     if (S.mode === 'bite') title('STRIKE! HOLD S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
     if (S.msgT > 0 && S.msg) chip(S.msg, W / 2, 40, UI.hi, 'c');
     pause.draw();

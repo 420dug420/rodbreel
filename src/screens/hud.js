@@ -1,4 +1,4 @@
-import { ctx, text, box, wrap, art, panel, textWidth, UI } from '../engine.js';
+import { ctx, text, box, wrap, art, panel, textWidth, capHeight, UI } from '../engine.js';
 import { state } from '../state.js';
 import { CONFIG } from '../config.js';
 import { localParts } from '../shared/rules.js';
@@ -38,7 +38,7 @@ export function skyOverlay(w, h, weather, cx = null, cy = null) {
 export function chip(str, x, y, color = UI.cream, align = 'l') {
   const w = Math.ceil(textWidth(str)) + 12, h = 18;
   const left = align === 'c' ? Math.round(x - w / 2) : align === 'r' ? x - w : x;
-  panel(left, y, w, h); text(str, left + 6, y + 5, color);
+  panel(left, y, w, h); text(str, left + 6, y + Math.round((h - capHeight()) / 2), color);
   return w;
 }
 // Top bar: water temp (left), weigh-in countdown (centre), clock (right)

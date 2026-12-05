@@ -86,9 +86,18 @@ export async function loadFonts() {
 export function text(str, x, y, color = '#fff', size = 8, shadow = true) {
   str = String(str).toUpperCase(); x = Math.round(x); y = Math.round(y);
   if (color === '#fff' || color === '#ffffff') color = UI.cream;
-  ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-  if (shadow) { ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillText(str, x + 1, y + 1); }
-  ctx.fillStyle = color; ctx.fillText(str, x, y);
+  const px = Math.round(size * BODY_SCALE); ctx.font = `${px}px ${BODY}`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  const by = y + capHeight(px);                    // y = top of the capitals, so text lines up with boxes exactly
+  if (shadow) { ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillText(str, x + 1, by + 1); }
+  ctx.fillStyle = color; ctx.fillText(str, x, by);
+}
+// pixel height of capitals for a body-font size (measured once the font has loaded)
+const caps = new Map();
+export function capHeight(px = Math.round(8 * BODY_SCALE)) {
+  if (caps.has(px)) return caps.get(px);
+  ctx.font = `${px}px ${BODY}`; const h = Math.round(ctx.measureText('H').actualBoundingBoxAscent) || Math.round(px * 0.62);
+  if (document.fonts && document.fonts.check(`${px}px SmashTV`)) caps.set(px, h);
+  return h;
 }
 // Centred body text
 export function ctext(str, cx, y, color = '#fff', size = 8) { text(str, cx - textWidth(str, size) / 2, y, color, size); }
