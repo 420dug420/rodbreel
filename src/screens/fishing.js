@@ -624,10 +624,9 @@ export const fishingScreen = {
     drawFeed(6, 34, W - 40, U - 36);
     const L = S.lure, ft = S.mode === 'fight' && S.F ? Math.hypot(S.F.x, S.F.d) : L ? Math.hypot(L.x, L.d) : 0;
     if (S.mode !== 'aim') {
-      panel(2, H - 46, 92, 44);                                  // three aligned rows: label left, value right
-      const rows = [['LINE', `${ft.toFixed(1)}FT`, UI.hi], ['DEPTH', `${(L ? L.depth : 0).toFixed(1)}FT`, UI.hi],
-        ['WORK', S.fast ? 'FAST' : S.workGrade, S.workGrade === 'GOOD' ? '#80ff80' : S.workGrade === 'OK' ? UI.hi : '#ff8060']];
-      rows.forEach(([k, v, c], i) => { const y = H - 40 + i * 12; text(k, 9, y, UI.dim); text(v, 87 - textWidth(v), y, c); });
+      panel(2, H - 36, 92, 34);                                  // aligned rows: label left, value right
+      const rows = [['LINE', `${ft.toFixed(1)}FT`], ['DEPTH', `${(L ? L.depth : 0).toFixed(1)}FT`]];
+      rows.forEach(([k, v], i) => { const y = H - 29 + i * 12; text(k, 9, y, UI.dim); text(v, 87 - textWidth(v), y, UI.hi); });
     }
     box(W - 74, H - 46, 72, 44);
     { const id = LURES[state.lureIdx].id, [ox, oy] = lureCentre(id, 2);

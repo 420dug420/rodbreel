@@ -103,9 +103,10 @@ export function capHeight(px = Math.round(8 * BODY_SCALE)) {
 export function ctext(str, cx, y, color = '#fff', size = 8) { text(str, cx - textWidth(str, size) / 2, y, color, size); }
 export const textWidth = (str, size = 8) => { ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; return ctx.measureText(String(str).toUpperCase()).width; };
 // title(str, centreX, y): large header in Rio Grande, centred on centreX, with a dark drop shadow
-export function title(str, cx, y, color = '#f0d060', size = 20, striped = false) {
+export function title(str, cx, y, color = '#f0d060', size = 20, striped = false, outline = 0) {
   ctx.font = `${size}px ${striped ? '"RioGrandeStriped", ' : ''}${HEAD}`; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(String(str), cx + 1, y + 1);
+  if (outline) { ctx.lineJoin = 'round'; ctx.lineWidth = outline * 2; ctx.strokeStyle = UI.frame; ctx.strokeText(String(str), cx, y); ctx.fillStyle = UI.frame; ctx.fillText(String(str), cx + outline, y + outline + 1); }
+  else { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(String(str), cx + 1, y + 1); }
   ctx.fillStyle = color; ctx.fillText(String(str), cx, y);
   ctx.textAlign = 'left';
 }

@@ -6,7 +6,7 @@ import { LAKE_01 } from './lake_01.js';
 import { HABITAT, SPOTS } from './tackle.js';
 
 export const LAKES = {
-  lake_01: { ...LAKE_01, name: 'LAKE 01', tier: 0, temps: [160, 150, 140] },   // temps: raw by water layer (×0.4 = °F)
+  lake_01: { ...LAKE_01, name: 'DEER CREEK', tier: 0, temps: [160, 150, 140] },   // temps: raw by water layer (×0.4 = °F)
 };
 
 // Open water between the mapped spots: lower odds, mixed species.

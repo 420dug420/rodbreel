@@ -1,5 +1,5 @@
 // Main menu.
-import { ctx, text, ctext, box, panel, rule, UI, input, go, art, title } from '../engine.js';
+import { ctx, text, ctext, box, panel, rule, UI, input, go, art, title, getImage, textWidth } from '../engine.js';
 import { menuBg } from '../ui.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
@@ -11,7 +11,7 @@ const W = CONFIG.W, H = CONFIG.H;
 // Main menu: Rod and Reel startup art (marina + title), our own two-item panel. 320x240 centred over a soft copy.
 const ITEMS = ['START TODAYS TOURNAMENT', 'STATS'];
 const OX = (W - 320) >> 1, OY = (H - 240) >> 1;
-const PX = OX + 150, PY = OY + 166, PW = 166, ROW = 22;
+const PX = W - 186, PY = H - 82, PW = 176, ROW = 22;
 let sel = 0;
 
 export const titleScreen = {
@@ -28,10 +28,12 @@ export const titleScreen = {
     if (sel === 1) go(window.screens.records, { back: this }, { fade: true });
   },
   draw() {
-    menuBg('marina');
-    art('startup/marina', OX, OY, (x, y) => { ctx.fillStyle = '#0a1a30'; ctx.fillRect(x, y, 320, 240); });
-    art('startup/menu-title', OX, OY, null);
-    panel(PX, PY, PW, 10 + ITEMS.length * ROW);
+    // the main-menu art stretched over the whole screen (320x240 -> 384x288, nearest neighbour)
+    const bgImg = getImage('startup/marina');
+    if (bgImg) ctx.drawImage(bgImg, 0, 0, W, H); else { ctx.fillStyle = '#0a1a30'; ctx.fillRect(0, 0, W, H); }
+    title('ROD AND REEL', W / 2, 8, UI.hi, 44, false, 2);
+    { const sub = 'ULTIMATE ANGLING', sw = Math.ceil(textWidth(sub)) + 28; panel(W / 2 - sw / 2, 58, sw, 20, UI.fill); ctext(sub, W / 2, 64, UI.cream); }
+    panel(PX, PY, PW, 10 + ITEMS.length * ROW, UI.fill);
     ITEMS.forEach((s, i) => {
       const y = PY + 5 + i * ROW, on = i === sel;
       if (i) rule(PX + 10, y - 1, PW - 20);
@@ -41,6 +43,6 @@ export const titleScreen = {
     });
     const mins = state.minutesToClose();
     const info = `${LAKES[state.lakeId]?.name || state.lakeId}  ${WEATHER[state.weather].toUpperCase()}   WEIGH-IN 9 PM (${Math.floor(mins / 60)}H${String(mins % 60).padStart(2, '0')} LEFT)`;
-    ctext(info, W / 2, OY + 244, UI.dim);
+    { const iw = Math.ceil(textWidth(info)) + 12; panel(6, H - 20, iw, 16, UI.fill); text(info, 12, H - 15, UI.dim); }
   },
 };
