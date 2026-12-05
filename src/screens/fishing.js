@@ -24,7 +24,7 @@ import { fxList } from '../fx.js';
 const FADE = [0.55, 0.75, 0.95];
 const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
 import { drawLure, rowFor, LURE_ART, lureCentre } from '../lurewater.js';
-import { drawUwFish, uwReady, buildFor } from '../uwfish.js';
+import { drawUwFish, uwReady, buildFor, beginUw, flushTopUw } from '../uwfish.js';
 import { tip, maybeHint, drawRanger } from '../tutorial.js';
 import { sfx, loop } from '../sound.js';
 import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
@@ -164,6 +164,19 @@ function frogBonus() {
   return pads ? 30 : -30;
 }
 
+// depth illusion: a light green see-through layer over the bottom, fish and sunk lure (under pads and shore),
+// then the scene's own ripple lines once more on top, so fish read as under the surface
+const VEIL = 'rgba(40,110,80,0.12)';
+function waterLayer() { if (FORCE_PLAIN) return; ctx.save(); ctx.fillStyle = VEIL; ctx.fillRect(0, 0, VW, VU + VPANEL); ctx.restore(); }
+function surfaceLines(wind) {
+  if (FORCE_PLAIN) return;
+  const sc = S.sc, sx = Math.round(S.camX), sy = Math.round(S.camY);
+  if (sc.v2 && sc.ripples) for (let y = 0; y < VU; y += 4) {
+    const dx = Math.sin((sy + y) * 0.13 + S.frame * 0.03) > 0.3 ? 1 : 0, hh = Math.min(4, VU - y);
+    ctx.drawImage(sc.ripples, sx, sy + y, VW, hh, dx, y, VW, hh);
+  } else if (sc.glint) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(sc.glint, sx, sy, VW, VU, 0, 0, VW, VU); ctx.restore(); }
+}
+const FORCE_PLAIN = new URLSearchParams(location.search).get('fishart') === 'shadow';   // the shadow comparison stays as it was
 function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
@@ -620,6 +633,7 @@ export const fishingScreen = {
     drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
+    beginUw();                                                                // fish near the surface wait for the water layer
     const f = S.fish;
     for (const f of [...(S.decoys || []), ...(S.pop || [])]) {
       const p = toScreen(f.x, f.d); if (!p.vis) continue;
@@ -682,7 +696,7 @@ export const fishingScreen = {
             const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
             const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want)));
             F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA)); F.uwRate = 0.5; F.uwFixed = true;
-            drawUwFish(F, F.lb, p.x, p.y, F.angS, streakLen(F.lb, s), 1, F.water, dA, shadeMul(p));
+            drawUwFish(F, F.lb, p.x, p.y, F.angS, streakLen(F.lb, s), 3, F.water, dA, shadeMul(p));   // fought fish: just under the surface layer
           } else {
           const st = streak(F.pose, F.side, F.ang, streakLen(F.lb, s), 'hooked', F.sp, F.water, girthFor(F.lb));
           ctx.save(); ctx.globalAlpha = FADE[2] * shadeMul(p); ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore(); }
@@ -716,6 +730,9 @@ export const fishingScreen = {
         ctx.restore(); }
     };
     if (sunk) drawLureNow();
+    waterLayer(wind);                                                         // green water over everything underwater
+    flushTopUw();                                                             // fish in the top 2 ft: above it, clearer
+    surfaceLines(wind);                                                       // the water's ripple lines over the fish
     drawObjects(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'over');
     // fish breaking the surface: above water and pads, under overhanging cover (fg)
     if (S.mode === 'fight' && S.F && S.F.surf) {
