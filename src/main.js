@@ -1,4 +1,5 @@
 import { go, run, loadImages, loadFonts } from './engine.js';
+import { WEIGH_ART, loadWeighLayout } from './weighart.js';
 import { state } from './state.js';
 import { discordIdentity } from './discord.js';
 import { pendingWeighIn, myCatches } from './net/net.js';
@@ -21,6 +22,7 @@ window.screens = { records: recordsScreen, title: titleScreen, navtest: navTestS
 window.__tid = () => state.tid;
 window.__lakeImg = () => lake.img;
 const ART = [
+  ...WEIGH_ART,
   ...[0, 1, 2, 3, 4, 5].map(i => `scenes/placeholder_${i}`), ...LAKES.lake_01.spots.map(s => `scenes/${s.id}`), 'scenes/open_water', 'ui/title',
   ...[0, 1, 2, 3, 4, 5, 6].map(i => `ui/weather_${i}`), ...['cast', 'lake', 'lures', 'catch', 'info', 'quit'].map(i => `ui/icon_${i}`),
   'font', 'ui/bg', 'ui/guide', 'ui/medal_1', 'ui/medal_2', 'ui/medal_3',
@@ -35,7 +37,7 @@ const ART = [
 ];
 
 (async function boot() {
-  await Promise.all([loadImages(ART), loadPlayers(), loadFonts()]);
+  await Promise.all([loadImages(ART), loadPlayers(), loadFonts(), loadWeighLayout()]);
   const who = await discordIdentity();
   // maptest.html → index.html#fish-<spot id>: straight into that spot's fishing scene (test profile if none yet)
   const jump = /^#fish-([a-z0-9_]+)$/.exec(location.hash || '');

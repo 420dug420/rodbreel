@@ -25,11 +25,11 @@ export const outfitOf = k => P.outfits.find(o => o.key === k) || P.outfits[0];
 export const defaultLook = (i = 0) => { const a = P.roster.roster[i % P.roster.roster.length]; return { head: `${a.head_id}/default`, outfit: `${a.torso_id}/default` }; };
 
 // Front portrait (catch / weigh-in / creation). (x, y) = bottom centre. scale = integer.
-export function drawFront(look, x, y, scale = 1) {
+export function drawFront(look, x, y, scale = 1, g = ctx) {
   const t = img(outfitOf(look.outfit).front), h = img(headOf(look.head).front);
   const w = 100 * scale, hh = 96 * scale;
-  if (t) ctx.drawImage(t, Math.round(x - w / 2), Math.round(y - hh), w, hh);
-  if (h) ctx.drawImage(h, Math.round(x - w / 2), Math.round(y - hh), w, hh);
+  if (t) g.drawImage(t, Math.round(x - w / 2), Math.round(y - hh), w, hh);
+  if (h) g.drawImage(h, Math.round(x - w / 2), Math.round(y - hh), w, hh);
 }
 
 // ---- rear animation ----

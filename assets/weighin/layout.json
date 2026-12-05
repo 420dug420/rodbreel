@@ -1,0 +1,1208 @@
+{
+  "species_id": "largemouth_bass",
+  "canvas_px": [
+    320,
+    240
+  ],
+  "origin": "top left, positive y down",
+  "fish": {
+    "juvenile": {
+      "body": "juvenile",
+      "palette": "natural",
+      "rarity": "standard",
+      "views": {
+        "side": {
+          "native": "fish/juvenile/side.png",
+          "master": "fish/juvenile/side-master.png",
+          "native_px": [
+            70,
+            24
+          ],
+          "master_px": [
+            256,
+            86
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              67,
+              16
+            ],
+            "belly_support": [
+              23,
+              20
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              59
+            ],
+            "belly_support": [
+              84,
+              73
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/juvenile/hanging.png",
+          "master": "fish/juvenile/hanging-master.png",
+          "native_px": [
+            22,
+            72
+          ],
+          "master_px": [
+            78,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              6,
+              0
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              23,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "lean": {
+      "body": "lean",
+      "palette": "natural",
+      "rarity": "standard",
+      "views": {
+        "side": {
+          "native": "fish/lean/side.png",
+          "master": "fish/lean/side-master.png",
+          "native_px": [
+            90,
+            38
+          ],
+          "master_px": [
+            256,
+            109
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              86,
+              25
+            ],
+            "belly_support": [
+              29,
+              33
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              74
+            ],
+            "belly_support": [
+              84,
+              96
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/lean/hanging.png",
+          "master": "fish/lean/hanging-master.png",
+          "native_px": [
+            35,
+            94
+          ],
+          "master_px": [
+            95,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              9,
+              0
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              26,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "average": {
+      "body": "average",
+      "palette": "natural",
+      "rarity": "standard",
+      "views": {
+        "side": {
+          "native": "fish/average/side.png",
+          "master": "fish/average/side-master.png",
+          "native_px": [
+            113,
+            52
+          ],
+          "master_px": [
+            256,
+            117
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              108,
+              37
+            ],
+            "belly_support": [
+              37,
+              46
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              83
+            ],
+            "belly_support": [
+              84,
+              104
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/average/hanging.png",
+          "master": "fish/average/hanging-master.png",
+          "native_px": [
+            52,
+            114
+          ],
+          "master_px": [
+            117,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              16,
+              1
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              36,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "heavy": {
+      "body": "heavy",
+      "palette": "natural",
+      "rarity": "standard",
+      "views": {
+        "side": {
+          "native": "fish/heavy/side.png",
+          "master": "fish/heavy/side-master.png",
+          "native_px": [
+            139,
+            77
+          ],
+          "master_px": [
+            256,
+            141
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              133,
+              52
+            ],
+            "belly_support": [
+              45,
+              66
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              95
+            ],
+            "belly_support": [
+              84,
+              121
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/heavy/hanging.png",
+          "master": "fish/heavy/hanging-master.png",
+          "native_px": [
+            68,
+            135
+          ],
+          "master_px": [
+            129,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              21,
+              1
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              40,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "trophy": {
+      "body": "trophy",
+      "palette": "natural",
+      "rarity": "standard",
+      "views": {
+        "side": {
+          "native": "fish/trophy/side.png",
+          "master": "fish/trophy/side-master.png",
+          "native_px": [
+            165,
+            97
+          ],
+          "master_px": [
+            256,
+            150
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              158,
+              67
+            ],
+            "belly_support": [
+              54,
+              81
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              104
+            ],
+            "belly_support": [
+              84,
+              126
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/trophy/hanging.png",
+          "master": "fish/trophy/hanging-master.png",
+          "native_px": [
+            90,
+            153
+          ],
+          "master_px": [
+            150,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              28,
+              1
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              47,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "rare_gilt": {
+      "body": "heavy",
+      "palette": "gilt",
+      "rarity": "very_rare",
+      "views": {
+        "side": {
+          "native": "fish/rare_gilt/side.png",
+          "master": "fish/rare_gilt/side-master.png",
+          "native_px": [
+            139,
+            77
+          ],
+          "master_px": [
+            256,
+            141
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              133,
+              52
+            ],
+            "belly_support": [
+              45,
+              66
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              95
+            ],
+            "belly_support": [
+              84,
+              121
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/rare_gilt/hanging.png",
+          "master": "fish/rare_gilt/hanging-master.png",
+          "native_px": [
+            68,
+            135
+          ],
+          "master_px": [
+            129,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              21,
+              1
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              40,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "rare_silver": {
+      "body": "average",
+      "palette": "silver",
+      "rarity": "very_rare",
+      "views": {
+        "side": {
+          "native": "fish/rare_silver/side.png",
+          "master": "fish/rare_silver/side-master.png",
+          "native_px": [
+            113,
+            52
+          ],
+          "master_px": [
+            256,
+            117
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              108,
+              37
+            ],
+            "belly_support": [
+              37,
+              46
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              83
+            ],
+            "belly_support": [
+              84,
+              104
+            ]
+          }
+        },
+        "hanging": {
+          "native": "fish/rare_silver/hanging.png",
+          "master": "fish/rare_silver/hanging-master.png",
+          "native_px": [
+            52,
+            114
+          ],
+          "master_px": [
+            117,
+            256
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              16,
+              1
+            ]
+          },
+          "master_anchors_px": {
+            "jaw": [
+              36,
+              2
+            ]
+          }
+        }
+      }
+    },
+    "giant": {
+      "body": "giant",
+      "palette": "open_gill",
+      "views": {
+        "side": {
+          "master": "fish/giant/side-master.png",
+          "master_px": [
+            256,
+            163
+          ],
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              118
+            ],
+            "belly_support": [
+              100,
+              143
+            ]
+          },
+          "native": "fish/giant/side.png",
+          "native_px": [
+            184,
+            117
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              177,
+              84
+            ],
+            "belly_support": [
+              72,
+              102
+            ]
+          }
+        },
+        "hanging": {
+          "master": "fish/giant/hanging-master.png",
+          "master_px": [
+            150,
+            256
+          ],
+          "master_anchors_px": {
+            "jaw": [
+              26,
+              65
+            ]
+          },
+          "native": "fish/giant/hanging.png",
+          "native_px": [
+            99,
+            169
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              17,
+              43
+            ]
+          }
+        }
+      },
+      "size_tier": 1,
+      "tier_group": "oversized_trophy"
+    },
+    "super_giant": {
+      "body": "super_giant",
+      "palette": "open_gill",
+      "views": {
+        "side": {
+          "master": "fish/super_giant/side-master.png",
+          "master_px": [
+            256,
+            172
+          ],
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              126
+            ],
+            "belly_support": [
+              100,
+              155
+            ]
+          },
+          "native": "fish/super_giant/side.png",
+          "native_px": [
+            204,
+            137
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              196,
+              100
+            ],
+            "belly_support": [
+              80,
+              123
+            ]
+          }
+        },
+        "hanging": {
+          "master": "fish/super_giant/hanging-master.png",
+          "master_px": [
+            162,
+            256
+          ],
+          "master_anchors_px": {
+            "jaw": [
+              28,
+              65
+            ]
+          },
+          "native": "fish/super_giant/hanging.png",
+          "native_px": [
+            117,
+            185
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              20,
+              47
+            ]
+          }
+        }
+      },
+      "size_tier": 2,
+      "tier_group": "oversized_trophy"
+    },
+    "record_class": {
+      "body": "record_class",
+      "palette": "open_gill",
+      "views": {
+        "side": {
+          "master": "fish/record_class/side-master.png",
+          "master_px": [
+            256,
+            178
+          ],
+          "master_anchors_px": {
+            "jaw": [
+              246,
+              130
+            ],
+            "belly_support": [
+              100,
+              170
+            ]
+          },
+          "native": "fish/record_class/side.png",
+          "native_px": [
+            224,
+            156
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              215,
+              114
+            ],
+            "belly_support": [
+              87,
+              149
+            ]
+          }
+        },
+        "hanging": {
+          "master": "fish/record_class/hanging-master.png",
+          "master_px": [
+            172,
+            256
+          ],
+          "master_anchors_px": {
+            "jaw": [
+              29,
+              60
+            ]
+          },
+          "native": "fish/record_class/hanging.png",
+          "native_px": [
+            137,
+            204
+          ],
+          "native_anchors_px": {
+            "jaw": [
+              23,
+              48
+            ]
+          }
+        }
+      },
+      "size_tier": 3,
+      "tier_group": "oversized_trophy"
+    }
+  },
+  "layouts": {
+    "juvenile": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-juvenile.png",
+        "side_xy": [
+          125,
+          162
+        ],
+        "belly_hand_xy": [
+          128,
+          178
+        ],
+        "jaw_hand_xy": [
+          184,
+          171
+        ],
+        "assembled_portrait": "catch/portraits/juvenile.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          108,
+          61
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "lean": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-lean.png",
+        "side_xy": [
+          115,
+          155
+        ],
+        "belly_hand_xy": [
+          124,
+          184
+        ],
+        "jaw_hand_xy": [
+          193,
+          173
+        ],
+        "assembled_portrait": "catch/portraits/lean.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          105,
+          61
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "average": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-average.png",
+        "side_xy": [
+          104,
+          148
+        ],
+        "belly_hand_xy": [
+          121,
+          190
+        ],
+        "jaw_hand_xy": [
+          204,
+          178
+        ],
+        "assembled_portrait": "catch/portraits/average.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          98,
+          60
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "heavy": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-heavy.png",
+        "side_xy": [
+          91,
+          136
+        ],
+        "belly_hand_xy": [
+          116,
+          198
+        ],
+        "jaw_hand_xy": [
+          216,
+          181
+        ],
+        "assembled_portrait": "catch/portraits/heavy.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          93,
+          60
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "trophy": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-trophy.png",
+        "side_xy": [
+          78,
+          126
+        ],
+        "belly_hand_xy": [
+          112,
+          203
+        ],
+        "jaw_hand_xy": [
+          228,
+          186
+        ],
+        "assembled_portrait": "catch/portraits/trophy.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          86,
+          60
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "rare_gilt": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-rare_gilt.png",
+        "side_xy": [
+          91,
+          136
+        ],
+        "belly_hand_xy": [
+          116,
+          198
+        ],
+        "jaw_hand_xy": [
+          216,
+          181
+        ],
+        "assembled_portrait": "catch/portraits/rare_gilt.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          93,
+          60
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "rare_silver": {
+      "catch": {
+        "back_xy": [
+          60,
+          38
+        ],
+        "arms": "catch/arms-rare_silver.png",
+        "side_xy": [
+          104,
+          148
+        ],
+        "belly_hand_xy": [
+          121,
+          190
+        ],
+        "jaw_hand_xy": [
+          204,
+          178
+        ],
+        "assembled_portrait": "catch/portraits/rare_silver.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          98,
+          60
+        ],
+        "hand_xy": [
+          -8,
+          15
+        ],
+        "jaw_world_px": [
+          114,
+          61
+        ]
+      }
+    },
+    "giant": {
+      "catch": {
+        "back_xy": [
+          60,
+          18
+        ],
+        "arms": "catch/arms-giant.png",
+        "side_xy": [
+          68,
+          112
+        ],
+        "belly_hand_xy": [
+          120,
+          210
+        ],
+        "jaw_hand_xy": [
+          237,
+          189
+        ],
+        "assembled_portrait": "catch/portraits/giant.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          54,
+          49
+        ],
+        "hand_xy": [
+          -51,
+          46
+        ],
+        "jaw_world_px": [
+          71,
+          92
+        ]
+      }
+    },
+    "super_giant": {
+      "catch": {
+        "back_xy": [
+          60,
+          7
+        ],
+        "arms": "catch/arms-super_giant.png",
+        "side_xy": [
+          58,
+          92
+        ],
+        "belly_hand_xy": [
+          118,
+          211
+        ],
+        "jaw_hand_xy": [
+          246,
+          185
+        ],
+        "assembled_portrait": "catch/portraits/super_giant.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          45,
+          38
+        ],
+        "hand_xy": [
+          -57,
+          39
+        ],
+        "jaw_world_px": [
+          65,
+          85
+        ]
+      }
+    },
+    "record_class": {
+      "catch": {
+        "back_xy": [
+          60,
+          -1
+        ],
+        "arms": "catch/arms-record_class.png",
+        "side_xy": [
+          48,
+          73
+        ],
+        "belly_hand_xy": [
+          115,
+          218
+        ],
+        "jaw_hand_xy": [
+          255,
+          180
+        ],
+        "assembled_portrait": "catch/portraits/record_class.png"
+      },
+      "weigh": {
+        "hanging_xy": [
+          35,
+          23
+        ],
+        "hand_xy": [
+          -64,
+          25
+        ],
+        "jaw_world_px": [
+          58,
+          71
+        ]
+      }
+    }
+  },
+  "catch_draw_order": [
+    "stage/marina.png",
+    "arms",
+    "catch/angler-hold-back.png",
+    "side",
+    "catch/belly-hand.png",
+    "catch/jaw-hand.png"
+  ],
+  "weigh_draw_order": [
+    "stage/marina.png",
+    "crowd",
+    "scale/podium.png",
+    "digits",
+    "hanging",
+    "scale/lip-grip.png"
+  ],
+  "scale": {
+    "xy": [
+      182,
+      66
+    ],
+    "readout_rect_xywh": [
+      195,
+      77,
+      81,
+      22
+    ],
+    "glyph_atlas": "scale/readout-glyphs.png",
+    "glyph_cell_px": [
+      9,
+      14
+    ],
+    "glyph_order": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "dot",
+      "lb",
+      "kg",
+      "blank"
+    ],
+    "lip_grip_local_px": [
+      122,
+      46
+    ],
+    "digit_layout": {
+      "format_example": "09.84 lb",
+      "native_advance_px": {
+        "digit": 10,
+        "dot": 4,
+        "unit": 9
+      },
+      "align": "centre string in readout rectangle"
+    }
+  },
+  "crowd": {
+    "cell_px": [
+      53,
+      70
+    ],
+    "foot_px": [
+      26,
+      68
+    ],
+    "sprites": [
+      "crowd/coral.png",
+      "crowd/mustard.png",
+      "crowd/navy.png"
+    ],
+    "actors": {
+      "coral": {
+        "reaction": "wave",
+        "idle_cell": 0,
+        "cells": [
+          0,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0
+        ],
+        "duration_ms": [
+          420,
+          135,
+          145,
+          135,
+          145,
+          135,
+          360
+        ]
+      },
+      "mustard": {
+        "reaction": "clap",
+        "idle_cell": 0,
+        "cells": [
+          0,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0
+        ],
+        "duration_ms": [
+          300,
+          95,
+          110,
+          95,
+          110,
+          95,
+          260
+        ]
+      },
+      "navy": {
+        "reaction": "thumbs_down",
+        "idle_cell": 0,
+        "cells": [
+          0,
+          1,
+          0
+        ],
+        "duration_ms": [
+          320,
+          790,
+          330
+        ]
+      }
+    },
+    "instances": [
+      {
+        "id": "navy",
+        "foot_xy": [
+          18,
+          165
+        ],
+        "scale": 0.8,
+        "phase_frames": 1
+      },
+      {
+        "id": "mustard",
+        "foot_xy": [
+          74,
+          170
+        ],
+        "scale": 0.81,
+        "phase_frames": 4
+      },
+      {
+        "id": "coral",
+        "foot_xy": [
+          139,
+          169
+        ],
+        "scale": 0.76,
+        "phase_frames": 0
+      },
+      {
+        "id": "navy",
+        "foot_xy": [
+          205,
+          170
+        ],
+        "scale": 0.78,
+        "phase_frames": 3
+      },
+      {
+        "id": "coral",
+        "foot_xy": [
+          259,
+          169
+        ],
+        "scale": 0.8,
+        "phase_frames": 2
+      },
+      {
+        "id": "mustard",
+        "foot_xy": [
+          304,
+          175
+        ],
+        "scale": 0.83,
+        "phase_frames": 1
+      }
+    ]
+  },
+  "palettes": {
+    "roles": "palettes/slots.json",
+    "files": [
+      "palettes/natural.gpl",
+      "palettes/gilt.gpl",
+      "palettes/silver.gpl",
+      "palettes/open_gill.gpl"
+    ],
+    "transparent_index": 0
+  }
+}

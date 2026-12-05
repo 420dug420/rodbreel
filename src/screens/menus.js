@@ -8,6 +8,7 @@ import { myCatches, leaderboard, ackWeighIn, release } from '../net/net.js';
 import { recordCatch } from '../records.js';
 import { drawFront } from '../players.js';
 import { lake } from '../lakemap.js';
+import { variantFor, hasArtFor, weighReady, drawCatchScene, drawWeighScene } from '../weighart.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const bg = () => { if (!art('ui/bg', 0, 0, null)) { ctx.fillStyle = '#2a2430'; ctx.fillRect(0, 0, W, H); } };
@@ -19,6 +20,7 @@ export const caughtScreen = {
   enter({ fish, res }) {
     const c = res.catch; state.catches.push(c);
     C = { fish, c, rank: 0, t: 0, pick: null, sel: 0, note: '' }; window.__caught = (window.__caught || 0) + 1;
+    C.variant = variantFor(c.lb, `${c.at}:${c.lb}`);
     C.news = recordCatch(c);                                     // personal bests / guide / achievements (records.js)
     if (!isBass(c.sp)) { c.released = 1; release(c.at); C.note = 'RELEASED. ONLY BASS COUNT.'; }
     else if (state.kept().length > RULES.scoreFish) {            // livewell full: the player picks one to let go
@@ -40,8 +42,17 @@ export const caughtScreen = {
     if (C.t > 30 && (input.pressed.A || input.pointer?.tap)) go(window.screens.fishing, { resume: true });
   },
   draw() {
-    bg(); title('FISH CAUGHT');
     const sp = SPECIES[C.c.sp], b = state.boat;
+    if (hasArtFor(sp.id) && weighReady()) {                        // trophy portrait art (largemouth)
+      ctx.fillStyle = '#0a1420'; ctx.fillRect(0, 0, W, H);
+      drawCatchScene(C.variant, 32, 0, state.profile.look, drawFront);
+      text(`${sp.name}  ${C.c.lb.toFixed(1)} LBS${C.variant.startsWith('rare') ? '  RARE ' + C.variant.slice(5).toUpperCase() : ''}`, 36, 244, '#f0d060');
+      if (C.news && C.news.length) text(C.news[0], 36, 258, '#fff');
+      if (C.note) text(C.note, 36, 272, '#80c0ff');
+      else if (C.rank) text(`#${C.rank} IN YOUR LIVEWELL`, 36, 272, '#80ff80');
+      this.drawPick(); return;
+    }
+    bg(); title('FISH CAUGHT');
     // backdrop: the lake around the boat, 2x
     ctx.save(); ctx.beginPath(); ctx.rect(24, 22, W - 48, 172); ctx.clip();
     if (lake.img) ctx.drawImage(lake.img, b.x - (W - 48) / 4, b.y - 43, (W - 48) / 2, 86, 24, 22, W - 48, 172);
@@ -61,6 +72,9 @@ export const caughtScreen = {
     if (C.news && C.news.length) text(C.news[0], W / 2 - 110, 246, '#f0d060');
     if (C.note) text(C.note, W / 2 - 110, 260, '#80c0ff');
     else if (C.rank) text(`#${C.rank} IN YOUR LIVEWELL`, W / 2 - 110, 260, '#80ff80');
+    this.drawPick();
+  },
+  drawPick() {
     if (C.pick) {                                                 // livewell full: choose one to release
       box(W / 2 - 130, 40, 260, 48 + C.pick.length * 16, '#000', '#f0d060');
       text('LIVEWELL FULL. RELEASE ONE:', W / 2 - 120, 48, '#f0d060');
@@ -130,17 +144,29 @@ export const livewellScreen = {
 let WI = null;
 export const weighinScreen = {
   async enter({ tid, live, back, results }) {
-    WI = { tid, live, back, rows: null, t: 0, results };
+    WI = { tid, live, back, rows: null, t: 0, results, phase: 'board' };
     try { const b = results || await leaderboard(tid); WI.rows = b.rows; WI.closed = b.closed; WI.bonus = b.bonus; } catch { WI.rows = []; }
+    // results show opens on the scale: the winner's biggest bass, then the board
+    if (!live && WI.rows.length && WI.rows[0].big > 0 && weighReady()) { WI.phase = 'scale'; WI.t = 0; WI.variant = variantFor(WI.rows[0].big, WI.tid + WI.rows[0].id); }
   },
   update() {
     WI.t++;
+    if (WI.phase === 'scale') { if (WI.t > 100 && (input.pressed.A || input.pointer?.tap)) { WI.phase = 'board'; WI.t = 0; } return; }
     if (WI.t > 30 && (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap)) {
       if (!WI.live) ackWeighIn(WI.tid);
       go(WI.back || window.screens.lake, { resume: true });
     }
   },
   draw() {
+    if (WI.phase === 'scale') {
+      const top = WI.rows[0], k = Math.min(1, WI.t / 90);
+      ctx.fillStyle = '#0a1420'; ctx.fillRect(0, 0, W, H);
+      drawWeighScene(WI.variant, top.big * k * k * (3 - 2 * k), WI.t, 32, 0);
+      text(`WINNER: ${top.name}`, 36, 244, '#f0d060');
+      text(`${top.total.toFixed(1)} LBS, ${top.fish} BASS. BIGGEST ${top.big.toFixed(1)} LB`, 36, 258, '#fff');
+      if (WI.t > 100) text('SPACE: FULL RESULTS', 36, 272, '#80c0ff');
+      return;
+    }
     bg(); title(WI.live ? 'STANDINGS' : 'WEIGH-IN RESULTS');
     text(WI.tid, W / 2 - 30, 27, '#c0c0c0');
     if (!WI.rows) { text('LOADING...', 100, 100); return; }
@@ -148,7 +174,7 @@ export const weighinScreen = {
     const shown = WI.live ? WI.rows.length : Math.floor(WI.t / 20);
     WI.rows.slice(0, 12).forEach((r, i) => {
       if (i >= shown) return;
-      const y = 34 + i * 16, me = r.id === state.profile.id;
+      const y = 42 + i * 16, me = r.id === state.profile.id;
       if (i < 3) art(`ui/medal_${i + 1}`, 14, y - 2, (x, yy) => { ctx.fillStyle = ['#f0d060', '#c0c0c0', '#c08040'][i]; ctx.fillRect(x + 2, yy + 2, 8, 8); });
       text(`${i + 1}`, 30, y, me ? '#80ff80' : '#fff');
       text(r.name.slice(0, 12), 48, y, me ? '#80ff80' : '#fff');
