@@ -71,19 +71,29 @@ export const hasArt = n => !!images[n];
 export const listed = n => !!(present && present.has(n));   // in assets/manifest.json
 export const getImage = n => images[n];
 
-// ---------- text (bitmap font later: assets/font.png 8x8, ASCII 32-95) ----------
+// ---------- text ----------
+// Body text: Super Smash TV. Headers and titles: Rio Grande. Characters a font lacks
+// (Super Smash TV has no punctuation) fall back to the next font in the stack.
+const BODY = '"SmashTV", sans-serif', HEAD = '"RioGrande", "SmashTV", sans-serif';
+export const BODY_SCALE = 1.4;            // text(size 8) -> 11px Super Smash TV, about the old width per letter
+export async function loadFonts() {
+  const list = [['SmashTV', 'assets/fonts/SuperSmashTV.ttf'], ['RioGrande', 'assets/fonts/RioGrande.ttf'], ['RioGrandeStriped', 'assets/fonts/RioGrandeStriped.ttf']];
+  await Promise.all(list.map(async ([fam, url]) => {
+    try { const f = new FontFace(fam, `url(${url})`); await f.load(); document.fonts.add(f); } catch (e) { console.warn('font', fam, e); }
+  }));
+}
 export function text(str, x, y, color = '#fff', size = 8) {
   str = String(str).toUpperCase();
-  const font = images['font'];
-  if (font) {
-    for (let i = 0; i < str.length; i++) {
-      const c = str.charCodeAt(i) - 32; if (c < 0 || c > 63) continue;
-      ctx.drawImage(font, (c % 16) * 8, Math.floor(c / 16) * 8, 8, 8, x + i * 8, y, 8, 8);
-    }
-    return;
-  }
-  ctx.fillStyle = color; ctx.font = `${size}px monospace`; ctx.textBaseline = 'top';
+  ctx.fillStyle = color; ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
   ctx.fillText(str, x, y);
+}
+export const textWidth = (str, size = 8) => { ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; return ctx.measureText(String(str).toUpperCase()).width; };
+// title(str, centreX, y): large header in Rio Grande, centred on centreX, with a dark drop shadow
+export function title(str, cx, y, color = '#f0d060', size = 20, striped = false) {
+  ctx.font = `${size}px ${striped ? '"RioGrandeStriped", ' : ''}${HEAD}`; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(String(str), cx + 1, y + 1);
+  ctx.fillStyle = color; ctx.fillText(String(str), cx, y);
+  ctx.textAlign = 'left';
 }
 export function box(x, y, w, h, fill = '#102060', border = '#4090e0') {
   ctx.fillStyle = border; ctx.fillRect(x, y, w, h);

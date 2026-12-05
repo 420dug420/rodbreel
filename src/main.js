@@ -1,4 +1,4 @@
-import { go, run, loadImages } from './engine.js';
+import { go, run, loadImages, loadFonts } from './engine.js';
 import { state } from './state.js';
 import { discordIdentity } from './discord.js';
 import { pendingWeighIn, myCatches } from './net/net.js';
@@ -35,7 +35,7 @@ const ART = [
 ];
 
 (async function boot() {
-  await Promise.all([loadImages(ART), loadPlayers()]);
+  await Promise.all([loadImages(ART), loadPlayers(), loadFonts()]);
   const who = await discordIdentity();
   // maptest.html → index.html#fish-<spot id>: straight into that spot's fishing scene (test profile if none yet)
   const jump = /^#fish-([a-z0-9_]+)$/.exec(location.hash || '');

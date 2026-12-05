@@ -1,5 +1,5 @@
 // Character creation from the hand-off roster. Head and outfit pick independently. Saved locally.
-import { ctx, text, box, input, go } from '../engine.js';
+import { ctx, text, box, input, go, title } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { P, drawFront, drawRear, poseAt, defaultLook } from '../players.js';
@@ -37,7 +37,7 @@ export const createScreen = {
   },
   draw() {
     ctx.fillStyle = '#0a1a30'; ctx.fillRect(0, 0, W, H);
-    text('CREATE YOUR ANGLER', W / 2 - 54, 10, '#f0d060');
+    title('CREATE YOUR ANGLER', W / 2, 4, '#f0d060', 18);
     const look = this.look();
     box(196, 28, 180, 206, '#16324c', '#4090e0');
     drawFront(look, 286, 226, 2);

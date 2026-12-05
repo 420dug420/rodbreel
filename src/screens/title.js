@@ -1,5 +1,5 @@
 // Main menu.
-import { ctx, text, box, input, go, art } from '../engine.js';
+import { ctx, text, box, input, go, art, title } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LAKES } from '../shared/lakes.js';
@@ -35,13 +35,13 @@ export const titleScreen = {
       if (L) { ctx.drawImage(L, 400, 1500, W, H, 0, 0, W, H); ctx.fillStyle = 'rgba(0,10,30,0.55)'; ctx.fillRect(0, 0, W, H); }
       else { ctx.fillStyle = '#0a1a30'; ctx.fillRect(0, 0, W, H); }
     }
-    text('BASS TOURNAMENT', W / 2 - 45, 24, '#f0d060');
+    title('BASS TOURNAMENT', W / 2, 14, '#f0d060', 30);
     const mins = state.minutesToClose();
     text(`TODAY: ${LAKES[state.lakeId]?.name || state.lakeId}  ${WEATHER[state.weather].toUpperCase()}`, 20, 60, '#c0d0f0');
     text(`WEIGH-IN AT 9 PM  (${Math.floor(mins / 60)}H${String(mins % 60).padStart(2, '0')} LEFT)`, 20, 74, '#c0d0f0');
     text(`ANGLER: ${state.profile.name}   TODAY ${state.total().toFixed(1)} LBS`, 20, 88, '#c0d0f0');
-    box(16, 120, 210, ITEMS.length * 18 + 14, '#102060', '#4090e0');
-    ITEMS.forEach((s, i) => text((i === sel ? '> ' : '  ') + s, 26, 130 + i * 18, i === sel ? '#fff' : '#90a0c0'));
+    box(16, 110, 210, ITEMS.length * 18 + 14, '#102060', '#4090e0');
+    ITEMS.forEach((s, i) => text((i === sel ? '> ' : '  ') + s, 26, 120 + i * 18, i === sel ? '#fff' : '#90a0c0'));
     drawFront(state.profile.look, W - 80, H - 30, 1);
     text('Z SELECT   ESC MENU IN GAME', 20, H - 14, '#6080b0');
   },

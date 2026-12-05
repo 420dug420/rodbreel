@@ -127,7 +127,7 @@ export const lakeScreen = {
       box(2, H - 66, 72, 64, '#d0e8f8', '#4090e0');
       if (s.cover) { const [cx, cy, cw, ch] = s.cover, k = Math.min(64 / cw, 44 / ch); ctx.drawImage(lake.img, cx, cy, cw, ch, 6 + (64 - cw * k) / 2, H - 62 + (44 - ch * k) / 2, cw * k, ch * k); }
       else { ctx.drawImage(lake.img, Math.round(b.x - 40), Math.round(b.y - 28), 80, 56, 6, H - 62, 64, 44); }
-      text(s.name.slice(0, 11), 5, H - 14, '#102060');
+      text(s.name.slice(0, 11), 5, H - 16, '#102060');
     }
     if (msgT > 0 && msg && !pause.open) speech(msg, 78, H - 54, W - 160);
     pause.draw();

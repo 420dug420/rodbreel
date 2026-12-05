@@ -1,5 +1,5 @@
 // Caught fish, tackle box, livewell, weigh-in.
-import { ctx, text, box, input, go, art, wrap } from '../engine.js';
+import { ctx, text, box, input, go, art, wrap, title as header } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, COLORS } from '../shared/tackle.js';
@@ -11,7 +11,7 @@ import { lake } from '../lakemap.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const bg = () => { if (!art('ui/bg', 0, 0, null)) { ctx.fillStyle = '#2a2430'; ctx.fillRect(0, 0, W, H); } };
-const title = t => { text(t, W / 2 - t.length * 3, 8, '#f0d060'); };
+const title = t => header(t, W / 2, 4, '#f0d060', 20);
 
 // ---------------- caught ----------------
 let C = null;
@@ -142,7 +142,7 @@ export const weighinScreen = {
   },
   draw() {
     bg(); title(WI.live ? 'STANDINGS' : 'WEIGH-IN RESULTS');
-    text(WI.tid, W / 2 - 30, 18, '#c0c0c0');
+    text(WI.tid, W / 2 - 30, 27, '#c0c0c0');
     if (!WI.rows) { text('LOADING...', 100, 100); return; }
     // reveal one row every 20 frames on the results show
     const shown = WI.live ? WI.rows.length : Math.floor(WI.t / 20);

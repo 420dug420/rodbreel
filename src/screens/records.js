@@ -1,5 +1,5 @@
 // RECORDS: species guide, personal bests, trophy wall, lifetime stats, achievements, level and streak (this browser).
-import { ctx, text, box, input, go } from '../engine.js';
+import { ctx, text, box, input, go, title } from '../engine.js';
 import { CONFIG } from '../config.js';
 const W = CONFIG.W, H = CONFIG.H;
 import { SPECIES } from '../shared/rules.js';
@@ -16,7 +16,7 @@ export const recordsScreen = {
   draw() {
     const r = records(), L = level(r.xp);
     ctx.fillStyle = '#0a1420'; ctx.fillRect(0, 0, W, H);
-    PAGES.forEach((p, i) => text(p, 20 + i * 90, 10, i === P.page ? '#f0d060' : '#607080'));
+    PAGES.forEach((p, i) => title(p, 60 + i * 88, 2, i === P.page ? '#f0d060' : '#607080', 16));
     text(`ANGLER LV ${L.lv}  ${L.into}/${L.need} XP`, 20, 24, '#80c0ff');
     box(12, 36, W - 24, H - 60);
     const page = PAGES[P.page];

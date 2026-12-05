@@ -578,11 +578,11 @@ export const fishingScreen = {
     if (S.mode !== 'aim') {
       box(2, H - 46, 70, 44, '#102060', '#4090e0');
       text('LINE', 8, H - 42); text(`${ft.toFixed(1)}FT`, 8, H - 32, '#f0d060');
-      text('DEPTH', 8, H - 22); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 8, H - 12, '#f0d060');
+      text('DEPTH', 8, H - 24); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 8, H - 14, '#f0d060');
     }
     box(W - 74, H - 46, 72, 44);
     art(`lures/${LURES[state.lureIdx].id}`, W - 68, H - 42, (x, y) => { ctx.fillStyle = state.color ? '#c0a060' : '#f04040'; ctx.fillRect(x + 14, y + 8, 32, 10); });
-    text(LURES[state.lureIdx].name.slice(0, 11), W - 71, H - 12);
+    text(LURES[state.lureIdx].name.slice(0, 11), W - 71, H - 14);
     { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 20, H - 42, n ? '#f0d060' : '#ff4040'); }
     if (['retrieve', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
     const hint = S.marking ? 'WASD MOVE THE X  Q DONE  HOLD SPACE' : { aim: 'A/D AIM  Q MARK  HOLD SPACE TO CAST', retrieve: 'SPACE REEL  TAP TO TWITCH', fight: 'S UP  W DOWN  A/D VS THE RUN  SPACE REEL' }[S.mode];
