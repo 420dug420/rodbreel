@@ -5,7 +5,8 @@ import { discordIdentity } from './discord.js';
 import { pendingWeighIn, myCatches } from './net/net.js';
 import { createScreen } from './screens/create.js';
 import { recordsScreen } from './screens/records.js';
-import { titleScreen } from './screens/title.js';
+import { titleScreen, optionsScreen, creditsScreen } from './screens/title.js';
+import { bootScreen } from './screens/boot.js';
 import { navTestScreen } from './screens/navtest.js';
 import { lake } from './lakemap.js';
 import { lakeScreen } from './screens/lake.js';
@@ -16,12 +17,13 @@ import { SPECIES } from './shared/rules.js';
 import { LAKES, spotById } from './shared/lakes.js';
 import { loadPlayers, defaultLook } from './players.js';
 
-window.screens = { records: recordsScreen, title: titleScreen, navtest: navTestScreen, create: createScreen, lake: lakeScreen, fishing: fishingScreen, caught: caughtScreen, tackle: tackleScreen, livewell: livewellScreen, weighin: weighinScreen };
+window.screens = { boot: bootScreen, options: optionsScreen, credits: creditsScreen, records: recordsScreen, title: titleScreen, navtest: navTestScreen, create: createScreen, lake: lakeScreen, fishing: fishingScreen, caught: caughtScreen, tackle: tackleScreen, livewell: livewellScreen, weighin: weighinScreen };
 
 // Every art file the game will try to load. Missing files fall back to placeholders. See ASSETS.md.
 window.__tid = () => state.tid;
 window.__lakeImg = () => lake.img;
 const ART = [
+  'startup/boot-fade-frames', 'startup/marina', 'startup/menu-overlay', 'startup/cursor',
   ...WEIGH_ART,
   ...[0, 1, 2, 3, 4, 5].map(i => `scenes/placeholder_${i}`), ...LAKES.lake_01.spots.map(s => `scenes/${s.id}`), 'scenes/open_water', 'ui/title',
   ...[0, 1, 2, 3, 4, 5, 6].map(i => `ui/weather_${i}`), ...['cast', 'lake', 'lures', 'catch', 'info', 'quit'].map(i => `ui/icon_${i}`),
@@ -47,13 +49,13 @@ const ART = [
     history.replaceState(null, '', location.pathname);
     if (spot) { go(fishingScreen, { spot, tempF: 70 }, { fade: true }); run(); return; }
   }
-  if (!state.profile) { go(createScreen, who || {}); run(); return; }
+  if (!state.profile) { go(bootScreen, { next: createScreen, arg: who || {} }); run(); return; }
   if (!state.profile.look) state.saveProfile({ ...state.profile, look: defaultLook(0) });   // profiles from before the roster
   if (who && state.profile.id !== who.id) state.saveProfile({ ...state.profile, id: who.id });
   try { state.catches = await myCatches(); } catch {}
   const pending = await pendingWeighIn();
-  if (pending && pending.tid) go(weighinScreen, { tid: pending.tid, results: pending, back: titleScreen });
-  else go(titleScreen);
+  if (pending && pending.tid) go(bootScreen, { next: weighinScreen, arg: { tid: pending.tid, results: pending, back: titleScreen } });
+  else go(bootScreen, { next: titleScreen });
   run();
   // tournament rollover while the game is open → weigh-in for everyone still playing
   setInterval(async () => {
