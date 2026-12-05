@@ -177,6 +177,9 @@ function surfaceLines(wind) {
   } else if (sc.glint) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(sc.glint, sx, sy, VW, VU, 0, 0, VW, VU); ctx.restore(); }
 }
 const FORCE_PLAIN = new URLSearchParams(location.search).get('fishart') === 'shadow';   // the shadow comparison stays as it was
+// how fast a lure floats back up when you stop reeling (ft/s): crank and minnow quickest, worm very slow
+const RISE = { crank: 1.2, minnow: 1.2, worm: 0.15 }, RISE_OTHER = 0.8;
+const riseOf = lure => lure.depth === 0 ? 99 : RISE[lure.id] ?? RISE_OTHER;
 function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
@@ -598,11 +601,10 @@ export const fishingScreen = {
       }
       if (!input.down.A && !S.fast) {
         S.idle++;
-        // stop reeling: floating divers (crankbait, minnow — they only go down while pulled) float slowly back up;
-        // weighted lures keep sinking
-        if (!L.onLand) L.depth = lure.sink <= 0.5 && lure.depth > 0 ? Math.max(0, L.depth - 0.5 / 60) : Math.min(S.bottom, L.depth + lure.sink / 60);
+        // stop reeling: every lure drifts back up to the surface (RISE, ft/s); topwater never goes under
+        if (!L.onLand) L.depth = Math.max(0, L.depth - riseOf(lure) / 60);
       }
-      if (lure.depth === 0 && lure.sink === 0) L.depth = 0;
+      if (lure.depth === 0) L.depth = 0;                           // frog, popper, stick, buzz: always on top
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { say('IT DROPPED IN THE WATER.', 60); enterWater(); }
