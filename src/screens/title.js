@@ -7,7 +7,7 @@ import { WEATHER } from '../shared/rules.js';
 import { drawFront } from '../players.js';
 
 const W = CONFIG.W, H = CONFIG.H;
-const ITEMS = ['FISH TODAY\'S TOURNAMENT', 'STANDINGS', 'EDIT ANGLER', 'TEST: SNES LAKE', 'TEST: LILY POCKET', 'TEST: ROCK PILE', 'TEST: WHOLE MAP'];
+const ITEMS = ['FISH TODAY\'S TOURNAMENT', 'STANDINGS', 'RECORDS', 'EDIT ANGLER', 'TEST: SNES LAKE', 'TEST: LILY POCKET', 'TEST: ROCK PILE', 'TEST: WHOLE MAP'];
 import { LAKES as _L } from '../shared/lakes.js';
 let sel = 0;
 
@@ -21,12 +21,13 @@ export const titleScreen = {
   },
   choose() {
     if (sel === 0) go(window.screens.lake, {}, { fade: true });
+    if (sel === 2) go(window.screens.records, { back: this });
     if (sel === 1) go(window.screens.weighin, { tid: state.tid, live: true, back: this });
-    if (sel === 3) go(window.screens.navtest, {}, { fade: true });
-    if (sel === 4) go(window.screens.fishing, { spot: _L.lake_01.spots.find(s => s.habitat === 'pads'), tempF: 70, sceneKey: 'snes_lily' }, { fade: true });
-    if (sel === 5) go(window.screens.fishing, { spot: _L.lake_01.spots.find(s => s.habitat === 'stone'), tempF: 70, sceneKey: 'snes_rocks' }, { fade: true });
-    if (sel === 6) location.href = 'maptest.html';
-    if (sel === 2) go(window.screens.create, { id: state.profile.id, name: state.profile.name, look: state.profile.look, back: this });
+    if (sel === 4) go(window.screens.navtest, {}, { fade: true });
+    if (sel === 5) go(window.screens.fishing, { spot: _L.lake_01.spots.find(s => s.habitat === 'pads'), tempF: 70, sceneKey: 'snes_lily' }, { fade: true });
+    if (sel === 6) go(window.screens.fishing, { spot: _L.lake_01.spots.find(s => s.habitat === 'stone'), tempF: 70, sceneKey: 'snes_rocks' }, { fade: true });
+    if (sel === 7) location.href = 'maptest.html';
+    if (sel === 3) go(window.screens.create, { id: state.profile.id, name: state.profile.name, look: state.profile.look, back: this });
   },
   draw() {
     if (!art('ui/title', 0, 0, null)) {

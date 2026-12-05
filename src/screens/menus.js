@@ -4,7 +4,8 @@ import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, COLORS } from '../shared/tackle.js';
 import { SPECIES, RULES, scoreLb, isBass } from '../shared/rules.js';
-import { myCatches, leaderboard, ackWeighIn } from '../net/net.js';
+import { myCatches, leaderboard, ackWeighIn, release } from '../net/net.js';
+import { recordCatch } from '../records.js';
 import { drawFront } from '../players.js';
 import { lake } from '../lakemap.js';
 
@@ -17,10 +18,27 @@ let C = null;
 export const caughtScreen = {
   enter({ fish, res }) {
     const c = res.catch; state.catches.push(c);
-    const lw = state.livewell(), rank = lw.findIndex(x => x === c) + 1;
-    C = { fish, c, rank, t: 0 }; window.__caught = (window.__caught || 0) + 1;
+    C = { fish, c, rank: 0, t: 0, pick: null, sel: 0, note: '' }; window.__caught = (window.__caught || 0) + 1;
+    C.news = recordCatch(c);                                     // personal bests / guide / achievements (records.js)
+    if (!isBass(c.sp)) { c.released = 1; release(c.at); C.note = 'RELEASED. ONLY BASS COUNT.'; }
+    else if (state.kept().length > RULES.scoreFish) {            // livewell full: the player picks one to let go
+      C.pick = state.kept(); C.sel = C.pick.length - 1;
+    } else C.rank = state.livewell().indexOf(c) + 1;
   },
-  update() { C.t++; if (C.t > 30 && (input.pressed.A || input.pointer?.tap)) go(window.screens.fishing, { resume: true }); },
+  update() {
+    C.t++;
+    if (C.pick) {
+      if (input.pressed.up) C.sel = (C.sel + C.pick.length - 1) % C.pick.length;
+      if (input.pressed.down) C.sel = (C.sel + 1) % C.pick.length;
+      if (C.t > 30 && input.pressed.A) {
+        const out = C.pick[C.sel]; out.released = 1; release(out.at);
+        C.note = `RELEASED A ${out.lb.toFixed(1)} LB ${SPECIES[out.sp].name}.`; C.pick = null; C.t = 0;
+        C.rank = state.livewell().indexOf(C.c) + 1;
+      }
+      return;
+    }
+    if (C.t > 30 && (input.pressed.A || input.pointer?.tap)) go(window.screens.fishing, { resume: true });
+  },
   draw() {
     bg(); title('FISH CAUGHT');
     const sp = SPECIES[C.c.sp], b = state.boat;
@@ -40,8 +58,15 @@ export const caughtScreen = {
     text(sp.name, W / 2 - 110, 208);
     text('APPROX.WT:', W / 2 - 110, 220);
     text(`${C.c.lb.toFixed(1)}LBS.`, W / 2 - 110, 232, '#f0d060');
-    if (!isBass(C.c.sp)) text(`BONUS FISH: COUNTS ${scoreLb(C.c).toFixed(1)}`, W / 2 - 110, 246, '#80c0ff');
-    text(C.rank ? `RANKED #${C.rank} IN YOUR LIVEWELL` : 'TOO SMALL FOR YOUR TOP 5', W / 2 - 110, 260, C.rank ? '#80ff80' : '#c0c0c0');
+    if (C.news && C.news.length) text(C.news[0], W / 2 - 110, 246, '#f0d060');
+    if (C.note) text(C.note, W / 2 - 110, 260, '#80c0ff');
+    else if (C.rank) text(`#${C.rank} IN YOUR LIVEWELL`, W / 2 - 110, 260, '#80ff80');
+    if (C.pick) {                                                 // livewell full: choose one to release
+      box(W / 2 - 130, 40, 260, 48 + C.pick.length * 16, '#000', '#f0d060');
+      text('LIVEWELL FULL. RELEASE ONE:', W / 2 - 120, 48, '#f0d060');
+      C.pick.forEach((f, i) => text(`${i === C.sel ? '>' : ' '} ${SPECIES[f.sp].name.slice(0, 15)} ${f.lb.toFixed(1)} LB${f === C.c ? ' NEW' : ''}`, W / 2 - 120, 64 + i * 16, i === C.sel ? '#fff' : '#a0a8b0'));
+      text('W/S CHOOSE  SPACE RELEASE', W / 2 - 75, 70 + C.pick.length * 16, '#c0c0c0');
+    }
   },
 };
 
@@ -96,8 +121,8 @@ export const livewellScreen = {
     if (!LW.list.length) text('NOTHING YET. GO CATCH SOMETHING.', 56, 44);
     LW.list.forEach((c, i) => { text(`${i + 1}. ${SPECIES[c.sp].name}`, 56, 44 + i * 22); text(`${scoreLb(c).toFixed(1)} LBS`, W - 120, 44 + i * 22, isBass(c.sp) ? '#f0d060' : '#80c0ff'); });
     text(`TOTAL ${state.total().toFixed(1)} LBS`, 56, 170, '#80ff80');
-    text(`BEST ${RULES.scoreFish} COUNT. NON-BASS COUNT HALF.`, 56, 214, '#c0c0c0');
-    text(`${state.catches.length} CAUGHT TODAY`, 56, 228, '#c0c0c0');
+    text(`UP TO ${RULES.scoreFish} BASS COUNT. TIES: BIGGEST BASS.`, 56, 214, '#c0c0c0');
+    text(`${state.catches.length} CAUGHT TODAY, ${state.catches.filter(c => c.released).length} RELEASED`, 56, 228, '#c0c0c0');
   },
 };
 

@@ -53,21 +53,21 @@ export const WEATHER = ['clear', 'sunny', 'overcast', 'light rain', 'rain', 'win
 // ---- species ----
 // ids match the art hand-off (fishing-spots.json, assets/fish/<id>.png).
 // classes: 0 small, 1 good, 2 trophy → [min lb, max lb, fold]. fold > 1 makes light fish more likely.
-// mult: share of weight that counts toward the top-5 total (bass full, bonus fish half). shy: per class.
+// mult: share of weight that counts toward the top-5 total. Bass only for now: other species bite, are logged, score 0.
 export const SPECIES = [
   { id: 'largemouth_bass', name: 'LARGEMOUTH BASS', mult: 1,   classes: [[1.0, 5.8, 1.5], [6.0, 11.8, 1.5], [12.0, 19.8, 1.6]], shy: [10, 30, 50] },
   { id: 'smallmouth_bass', name: 'SMALLMOUTH BASS', mult: 1,   classes: [[1.0, 5.4, 1.5], [5.6, 10.6, 1.5], [5.6, 10.6, 1.5]], shy: [10, 30, 30] },
   { id: 'spotted_bass',    name: 'SPOTTED BASS',    mult: 1,   classes: [[1.0, 5.0, 1.5], [5.2, 9.8, 1.5], [5.2, 9.8, 1.5]], shy: [10, 30, 30] },
-  { id: 'black_crappie',   name: 'BLACK CRAPPIE',   mult: 0.5, classes: [[0.5, 2.6, 1.6], [2.8, 4.6, 1.6], [2.8, 4.6, 1.6]], shy: [10, 20, 20] },
-  { id: 'bluegill',        name: 'BLUEGILL',        mult: 0.5, classes: [[0.3, 1.8, 1.6], [2.0, 3.6, 1.6], [2.0, 3.6, 1.6]], shy: [10, 30, 30] },
-  { id: 'walleye',         name: 'WALLEYE',         mult: 0.5, classes: [[2.0, 7.0, 1.2], [2.0, 7.0, 1.2], [7.2, 13.8, 1.1]], shy: [0, 20, 40] },
-  { id: 'northern_pike',   name: 'NORTHERN PIKE',   mult: 0.5, classes: [[4.0, 11.8, 1.4], [12.0, 23.8, 1.5], [12.0, 23.8, 1.5]], shy: [0, 10, 20] },
-  { id: 'channel_catfish', name: 'CATFISH',         mult: 0.5, classes: [[3.0, 11.8, 1.4], [12.0, 27.8, 1.4], [12.0, 27.8, 1.4]], shy: [0, 40, 60] },
-  { id: 'yellow_perch',    name: 'YELLOW PERCH',    mult: 0.5, classes: [[0.3, 1.4, 1.5], [1.5, 2.6, 1.5], [1.5, 2.6, 1.5]], shy: [5, 20, 20] },
-  { id: 'rock_bass',       name: 'ROCK BASS',       mult: 0.5, classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] },
+  { id: 'black_crappie',   name: 'BLACK CRAPPIE',   mult: 0,   classes: [[0.5, 2.6, 1.6], [2.8, 4.6, 1.6], [2.8, 4.6, 1.6]], shy: [10, 20, 20] },
+  { id: 'bluegill',        name: 'BLUEGILL',        mult: 0,   classes: [[0.3, 1.8, 1.6], [2.0, 3.6, 1.6], [2.0, 3.6, 1.6]], shy: [10, 30, 30] },
+  { id: 'walleye',         name: 'WALLEYE',         mult: 0,   classes: [[2.0, 7.0, 1.2], [2.0, 7.0, 1.2], [7.2, 13.8, 1.1]], shy: [0, 20, 40] },
+  { id: 'northern_pike',   name: 'NORTHERN PIKE',   mult: 0,   classes: [[4.0, 11.8, 1.4], [12.0, 23.8, 1.5], [12.0, 23.8, 1.5]], shy: [0, 10, 20] },
+  { id: 'channel_catfish', name: 'CATFISH',         mult: 0,   classes: [[3.0, 11.8, 1.4], [12.0, 27.8, 1.4], [12.0, 27.8, 1.4]], shy: [0, 40, 60] },
+  { id: 'yellow_perch',    name: 'YELLOW PERCH',    mult: 0,   classes: [[0.3, 1.4, 1.5], [1.5, 2.6, 1.5], [1.5, 2.6, 1.5]], shy: [5, 20, 20] },
+  { id: 'rock_bass',       name: 'ROCK BASS',       mult: 0,   classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] },
 ];
 export const SPECIES_INDEX = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
-export const isBass = sp => SPECIES[sp].mult === 1;
+export const isBass = sp => /_bass$/.test(SPECIES[sp].id) && SPECIES[sp].id !== 'rock_bass';
 export const scoreLb = c => Math.round(c.lb * SPECIES[c.sp].mult * 10) / 10;   // weight that counts
 
 export function rollWeight(speciesIdx, cls, r) {

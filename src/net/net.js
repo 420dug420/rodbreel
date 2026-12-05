@@ -64,6 +64,13 @@ export async function land(fishId) {
   try { localStorage.setItem('bassgame.local.' + state.tid, JSON.stringify(all)); } catch {}
   return { ok: true, catch: c };
 }
+// let a fish go: it stops counting (livewell limit, or non-bass while only bass score)
+export async function release(at) {
+  if (online()) return api('/release', { tid: state.tid, id: state.profile.id, at }).catch(() => null);
+  const k = 'bassgame.local.' + state.tid, all = JSON.parse(localStorage.getItem(k) || '[]');
+  for (const c of all) if (c.at === at) c.released = 1;
+  try { localStorage.setItem(k, JSON.stringify(all)); } catch {}
+}
 export async function myCatches() {
   if (online()) return (await api(`/me?tid=${state.tid}&id=${encodeURIComponent(state.profile.id)}`)).catches;
   try { return JSON.parse(localStorage.getItem('bassgame.local.' + state.tid) || '[]'); } catch { return []; }
@@ -71,9 +78,9 @@ export async function myCatches() {
 export async function leaderboard(tid) {
   if (online()) return api(`/board?tid=${tid}`);
   const c = (() => { try { return JSON.parse(localStorage.getItem('bassgame.local.' + tid) || '[]'); } catch { return []; } })();
-  const best = [...c].sort((a, b) => scoreLb(b) - scoreLb(a)).slice(0, 5);
-  const bass = c.filter(x => isBass(x.sp)), other = c.filter(x => !isBass(x.sp)).sort((a, b) => b.lb - a.lb)[0];
-  return { tid, closed: false, bonus: other ? { id: state.profile.id, name: state.profile.name, species: SPECIES[other.sp].name, lb: other.lb } : null,
+  const kept = c.filter(x => !x.released), best = [...kept].sort((a, b) => scoreLb(b) - scoreLb(a)).slice(0, 5);
+  const bass = kept.filter(x => isBass(x.sp));
+  return { tid, closed: false, bonus: null,
     rows: [{ id: state.profile.id, name: state.profile.name, look: `${state.profile.look.head}|${state.profile.look.outfit}`, total: Math.round(best.reduce((s, x) => s + scoreLb(x), 0) * 10) / 10, fish: best.length, big: Math.max(0, ...bass.map(x => x.lb)) }] };
 }
 // results of a closed tournament the player took part in and hasn't seen yet

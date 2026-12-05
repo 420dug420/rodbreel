@@ -1,5 +1,6 @@
 // Player profile (saved locally) and today's session state.
-import { tournamentId, lakeFor, weatherFor, localParts, RULES, scoreLb } from './shared/rules.js';
+import { recordLureLost, touchDay } from './records.js';
+import { isBass, tournamentId, lakeFor, weatherFor, localParts, RULES, scoreLb } from './shared/rules.js';
 
 const KEY = 'bassgame.profile.v1';
 function safeGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
@@ -14,6 +15,7 @@ export const state = {
     this.tid = tournamentId(Date.now());
     this.lakeId = lakeFor(this.tid);
     this.weather = weatherFor(this.tid);
+    touchDay(this.tid, tournamentId(Date.now() - 86400000));   // daily streak
   },
   localHour() { return localParts(Date.now()).h; },
   minutesToClose() {
@@ -29,10 +31,12 @@ export const state = {
   lureIdx: 4, color: 0,
   // 2 of each lure per tournament; a snapped line loses the lure (kept per tournament in localStorage)
   luresLeft(id) { const st = safeGet('bassgame.lures.' + this.tid) || {}; return st[id] ?? 2; },
-  loseLure(id) { const k = 'bassgame.lures.' + this.tid, st = safeGet(k) || {}; st[id] = Math.max(0, (st[id] ?? 2) - 1); safeSet(k, st); },
+  loseLure(id) { const k = 'bassgame.lures.' + this.tid, st = safeGet(k) || {}; st[id] = Math.max(0, (st[id] ?? 2) - 1); safeSet(k, st); recordLureLost(this.tid); },
   // today's catches (server keeps the authoritative copy); best N shown as livewell
   catches: [],
-  livewell() { return [...this.catches].sort((a, b) => scoreLb(b) - scoreLb(a)).slice(0, RULES.scoreFish); },
+  // livewell: kept (not released) bass, heaviest first; the player releases one when a 6th comes in
+  kept() { return this.catches.filter(c => !c.released && isBass(c.sp)).sort((a, b) => b.lb - a.lb); },
+  livewell() { return this.kept().slice(0, RULES.scoreFish); },
   total() { return Math.round(this.livewell().reduce((s, c) => s + scoreLb(c), 0) * 10) / 10; },
 };
 state.refreshDay();

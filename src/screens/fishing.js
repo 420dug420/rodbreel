@@ -39,6 +39,24 @@ const MAXFT_OLD = 130;                       // strip / tall scenes: depth in ft
 // Longcast fields (1920×1536, flat, boat anchor from cast-layout.json): a fixed px-per-ft. ROM timing check in the
 // art brief: a ~37 ft cast moved the background ~569 px → about 15 px per ft. The far edge sits ~94 ft out.
 const PXFT = 15;
+// Fight style per species. run: how often it runs (×), speed: run pace, len: run length, jump / shake / roll: chance of a
+// surface moment at a run or between runs, bite: strike type weights [tap, pull, slam].
+const STYLE = {
+  largemouth_bass: { run: 1, speed: 1, len: 1, jump: 0.35, shake: 0.4, roll: 0.2, bite: [1, 2, 2] },
+  smallmouth_bass: { run: 1.3, speed: 1.2, len: 0.9, jump: 0.55, shake: 0.3, roll: 0.15, bite: [1, 1, 3] },
+  spotted_bass: { run: 1.1, speed: 1.1, len: 1, jump: 0.4, shake: 0.35, roll: 0.2, bite: [1, 2, 2] },
+  northern_pike: { run: 0.8, speed: 1.5, len: 1.5, jump: 0.15, shake: 0.5, roll: 0.25, bite: [0, 1, 4] },
+  walleye: { run: 0.6, speed: 0.8, len: 1.2, jump: 0.05, shake: 0.3, roll: 0.3, bite: [3, 2, 0] },
+  channel_catfish: { run: 0.7, speed: 0.7, len: 2, jump: 0, shake: 0.2, roll: 0.5, bite: [1, 3, 1] },
+  black_crappie: { run: 0.8, speed: 0.7, len: 0.6, jump: 0.05, shake: 0.2, roll: 0.3, bite: [4, 1, 0] },
+  bluegill: { run: 1.4, speed: 0.9, len: 0.5, jump: 0.05, shake: 0.2, roll: 0.4, bite: [4, 1, 0] },
+  yellow_perch: { run: 0.9, speed: 0.7, len: 0.6, jump: 0, shake: 0.2, roll: 0.3, bite: [4, 1, 0] },
+  rock_bass: { run: 1.1, speed: 0.9, len: 0.6, jump: 0.1, shake: 0.3, roll: 0.3, bite: [3, 2, 1] },
+};
+const style = sp => STYLE[SPECIES[sp].id] || STYLE.largemouth_bass;
+// strike types: hook-set window (frames) and how long S must be held to set it
+const BITES = { tap: { window: 40, hold: 6, msg: 'TAP...' }, pull: { window: 90, hold: 12, msg: 'IT\'S PULLING!' }, slam: { window: 55, hold: 8, msg: 'SLAM!' } };
+function pickBite(sp) { const w = style(sp).bite, t = w[0] + w[1] + w[2]; let x = r() * t; return x < w[0] ? 'tap' : x < w[0] + w[1] ? 'pull' : 'slam'; }
 const LC = () => !!(S && S.sc && S.sc.anchor);
 const MAXFT_ = () => LC() ? S.sc.anchor[1] / PXFT : MAXFT_OLD;
 const DEPTH = [6, 14, 26];                  // bottom (ft) by water layer
@@ -158,7 +176,7 @@ function updateFish() {
   if (f.att > 0 && L) {
     const sp = [0, 0.08, 0.2, 0.55][f.att], tx = L.x - f.x, td = L.d + (f.att === 2 ? 4 : 0) - f.d, m = Math.hypot(tx, td) || 1;
     f.vx = tx / m * sp; f.vd = td / m * sp; f.depth += Math.sign(L.depth - f.depth) * 0.08;
-    if (f.att === 3 && m < 2 && S.mode === 'retrieve') { S.mode = 'bite'; S.window = 90; S.hookHold = 0; say('!', 60); S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
+    if (f.att === 3 && m < 2 && S.mode === 'retrieve') { const bt = BITES[S.biteType = pickBite(S.enc.sp)]; S.mode = 'bite'; S.window = bt.window; S.hookHold = 0; say(bt.msg, 60); if (S.biteType !== 'tap') S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
   }
   f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
 }
@@ -192,7 +210,7 @@ function updateDecoys() {
 
 function hookset() {
   const f = S.fish, e = S.enc;
-  S.F = { ...e, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: 50 + r() * 90, slackT: 0, surfT: 120 + r() * 120, surf: null, seed: r() * 9, start: performance.now() };
+  S.F = { ...e, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: (50 + r() * 90) / style(e.sp).run, slackT: 0, surfT: 120 + r() * 120, surf: null, tired: 1, seed: r() * 9, start: performance.now() };
   S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0; say('FISH ON!', 60);
 }
 
@@ -200,18 +218,29 @@ function hookset() {
 // below 0 is slack, and 5 s of slack lets the fish throw the hook (lure kept). Rod: A/D lateral, S up, W down.
 function updateFight() {
   const F = S.F, reeling = input.down.A, rx = S.rodX, ry = S.rodY;
+  F.tired = 0.45 + 0.55 * Math.max(0, F.st) / F.max;             // 1 fresh → 0.45 spent
+  // surface moments need the rod: jump → lower it (W), head shake → pull up (S). Holding the wrong way for the whole
+  // animation snaps the line.
+  if (F.surf && (F.surf.clip === 'jump' || F.surf.clip === 'head_shake')) {
+    const want = F.surf.clip === 'jump' ? -1 : 1, s = F.surf;
+    s.frames = (s.frames || 0) + 1; if (ry === -want) s.wrong = (s.wrong || 0) + 1; else s.okAny = true;
+    if (ry === want) S.tension = Math.max(0, S.tension - 0.15);
+    if (!S.msgT) say(want < 0 ? 'JUMP! ROD DOWN (W)' : 'HEAD SHAKE! PULL UP (S)', 30);
+  }
   if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = 120 + r() * 180; } }
   else if (--F.nextRun <= 0) {
     if (F.st > F.max / 4) {                                   // runs only while it has strength left
-      F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
-      if (r() < 0.3) F.surf = startSurface(SPECIES[F.sp].id, 'jump', F.dir);            // some runs open with a jump
+      const St = style(F.sp); F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * St.len * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
+      if (r() < style(F.sp).jump) F.surf = startSurface(SPECIES[F.sp].id, 'jump', F.dir);     // some runs open with a jump (species)
       say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
     } else F.nextRun = 120;
+    if (!F.run) F.nextRun = (120 + r() * 180) / style(F.sp).run;
   }
   // between runs: now and then a roll, tail slap or a burst of head shakes at the surface; head shakes at the boat
   if (!F.surf && !F.run && --F.surfT <= 0) {
     F.surfT = 180 + r() * 240;
-    if (r() < 0.45) { const c = ['surface_roll', 'tail_slap', 'head_shake'][Math.floor(r() * 3)]; F.surf = startSurface(SPECIES[F.sp].id, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
+    const St = style(F.sp), pick = r() * (St.shake + St.roll + 0.15);
+    if (r() < 0.45 + St.shake * 0.3) { const c = pick < St.shake ? 'head_shake' : pick < St.shake + St.roll ? 'surface_roll' : 'tail_slap'; F.surf = startSurface(SPECIES[F.sp].id, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
   }
   let dT = 0;                                                  // tension change, % per second
   if (F.run) {
@@ -221,7 +250,7 @@ function updateFight() {
     else dT += against ? 3 : 10;
     if (reeling) dT += 35;                                     // cranking into a run
     if (ry < 0) dT -= 6;
-    const k2 = turning ? 0.25 : 1;
+    const k2 = (turning ? 0.25 : 1) * style(F.sp).speed * F.tired;     // tired fish run slower
     F.d += 0.22 * k2; F.x += F.dir * 0.18 * k2;
   } else {
     if (reeling) dT += 4;
@@ -336,10 +365,9 @@ export const fishingScreen = {
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { say('IT DROPPED IN THE WATER.', 60); enterWater(); }
-      if (!L.onLand && L.depth >= S.bottom && !lure.weedless && ['timber', 'weeds', 'pads', 'reeds'].includes(SPOTS[S.st].id) && r() < 1 / 500) { state.loseLure(lure.id); return reset('SNAGGED! YOU HAD TO CUT THE LINE.'); }
       if (L.d <= 4 || input.pressed.B) reset();
     } else if (S.mode === 'bite') {
-      if (input.down.down || input.pointer?.tap) { if (++S.hookHold >= 12 || input.pointer?.tap) hookset(); }   // hold S to set the hook
+      if (input.down.down || input.pointer?.tap) { if (++S.hookHold >= (BITES[S.biteType] || BITES.pull).hold || input.pointer?.tap) hookset(); }   // hold S to set the hook
       else S.hookHold = 0;
       if (S.mode === 'bite' && --S.window <= 0) { say('MISSED IT!'); if (S.fish) { S.fish.att = 0; S.fish.vd = 1; } S.mode = 'retrieve'; }
     } else if (S.mode === 'fight') updateFight();
@@ -403,7 +431,7 @@ export const fishingScreen = {
           if (!(F.poseT > 0)) {
             const home = Math.atan2(-F.x, -F.d) + Math.PI;              // head pointing away from the boat
             if (F.run) { F.pose = r() < 0.7 ? POSE.STRAIGHT : POSE.CURVE; F.ang = Math.atan2(F.dir * k(F.d), 1) + (r() - 0.5) * 0.4; F.poseT = 10 + Math.floor(r() * 12); }
-            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = home + (r() - 0.5) * 3; F.poseT = 6 + Math.floor(r() * 10); }
+            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = home + (r() - 0.5) * 3; F.poseT = Math.round((6 + Math.floor(r() * 10)) / (F.tired || 1)); }   // tired = slower thrash
             F.side = r() < 0.5 ? -1 : 1; F.water = waterAt(p.x, p.y);
           }
           F.poseT--;
@@ -446,6 +474,7 @@ export const fishingScreen = {
       if (fr < 0) {                                             // clip over: back underwater where it landed
         if (s.clip === 'jump') F.x += reentryPx(s, s.scale || 1) / k(F.d);
         F.surf = null; F.poseT = 0;
+        if (s.frames > 10 && !s.okAny) { state.loseLure(LURES[state.lureIdx].id); reset(s.clip === 'jump' ? 'IT JUMPED AND SNAPPED THE LINE!' : 'IT SHOOK FREE AND SNAPPED THE LINE!'); }
       } else {
         const p = toScreen(F.x, F.d);
         if (!s.scale) s.scale = Math.max(0.75, Math.min(1.5, Math.round(streakLen(F.lb, persp(F.d)) / profileLen(s.id) * 4) / 4));

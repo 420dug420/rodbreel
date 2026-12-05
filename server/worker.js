@@ -66,21 +66,21 @@ const WEATHER = ['clear', 'sunny', 'overcast', 'light rain', 'rain', 'windy', 's
 // ---- species ----
 // ids match the art hand-off (fishing-spots.json, assets/fish/<id>.png).
 // classes: 0 small, 1 good, 2 trophy → [min lb, max lb, fold]. fold > 1 makes light fish more likely.
-// mult: share of weight that counts toward the top-5 total (bass full, bonus fish half). shy: per class.
+// mult: share of weight that counts toward the top-5 total. Bass only for now: other species bite, are logged, score 0.
 const SPECIES = [
   { id: 'largemouth_bass', name: 'LARGEMOUTH BASS', mult: 1,   classes: [[1.0, 5.8, 1.5], [6.0, 11.8, 1.5], [12.0, 19.8, 1.6]], shy: [10, 30, 50] },
   { id: 'smallmouth_bass', name: 'SMALLMOUTH BASS', mult: 1,   classes: [[1.0, 5.4, 1.5], [5.6, 10.6, 1.5], [5.6, 10.6, 1.5]], shy: [10, 30, 30] },
   { id: 'spotted_bass',    name: 'SPOTTED BASS',    mult: 1,   classes: [[1.0, 5.0, 1.5], [5.2, 9.8, 1.5], [5.2, 9.8, 1.5]], shy: [10, 30, 30] },
-  { id: 'black_crappie',   name: 'BLACK CRAPPIE',   mult: 0.5, classes: [[0.5, 2.6, 1.6], [2.8, 4.6, 1.6], [2.8, 4.6, 1.6]], shy: [10, 20, 20] },
-  { id: 'bluegill',        name: 'BLUEGILL',        mult: 0.5, classes: [[0.3, 1.8, 1.6], [2.0, 3.6, 1.6], [2.0, 3.6, 1.6]], shy: [10, 30, 30] },
-  { id: 'walleye',         name: 'WALLEYE',         mult: 0.5, classes: [[2.0, 7.0, 1.2], [2.0, 7.0, 1.2], [7.2, 13.8, 1.1]], shy: [0, 20, 40] },
-  { id: 'northern_pike',   name: 'NORTHERN PIKE',   mult: 0.5, classes: [[4.0, 11.8, 1.4], [12.0, 23.8, 1.5], [12.0, 23.8, 1.5]], shy: [0, 10, 20] },
-  { id: 'channel_catfish', name: 'CATFISH',         mult: 0.5, classes: [[3.0, 11.8, 1.4], [12.0, 27.8, 1.4], [12.0, 27.8, 1.4]], shy: [0, 40, 60] },
-  { id: 'yellow_perch',    name: 'YELLOW PERCH',    mult: 0.5, classes: [[0.3, 1.4, 1.5], [1.5, 2.6, 1.5], [1.5, 2.6, 1.5]], shy: [5, 20, 20] },
-  { id: 'rock_bass',       name: 'ROCK BASS',       mult: 0.5, classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] },
+  { id: 'black_crappie',   name: 'BLACK CRAPPIE',   mult: 0,   classes: [[0.5, 2.6, 1.6], [2.8, 4.6, 1.6], [2.8, 4.6, 1.6]], shy: [10, 20, 20] },
+  { id: 'bluegill',        name: 'BLUEGILL',        mult: 0,   classes: [[0.3, 1.8, 1.6], [2.0, 3.6, 1.6], [2.0, 3.6, 1.6]], shy: [10, 30, 30] },
+  { id: 'walleye',         name: 'WALLEYE',         mult: 0,   classes: [[2.0, 7.0, 1.2], [2.0, 7.0, 1.2], [7.2, 13.8, 1.1]], shy: [0, 20, 40] },
+  { id: 'northern_pike',   name: 'NORTHERN PIKE',   mult: 0,   classes: [[4.0, 11.8, 1.4], [12.0, 23.8, 1.5], [12.0, 23.8, 1.5]], shy: [0, 10, 20] },
+  { id: 'channel_catfish', name: 'CATFISH',         mult: 0,   classes: [[3.0, 11.8, 1.4], [12.0, 27.8, 1.4], [12.0, 27.8, 1.4]], shy: [0, 40, 60] },
+  { id: 'yellow_perch',    name: 'YELLOW PERCH',    mult: 0,   classes: [[0.3, 1.4, 1.5], [1.5, 2.6, 1.5], [1.5, 2.6, 1.5]], shy: [5, 20, 20] },
+  { id: 'rock_bass',       name: 'ROCK BASS',       mult: 0,   classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] },
 ];
 const SPECIES_INDEX = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
-const isBass = sp => SPECIES[sp].mult === 1;
+const isBass = sp => /_bass$/.test(SPECIES[sp].id) && SPECIES[sp].id !== 'rock_bass';
 const scoreLb = c => Math.round(c.lb * SPECIES[c.sp].mult * 10) / 10;   // weight that counts
 
 function rollWeight(speciesIdx, cls, r) {
@@ -260,6 +260,7 @@ export class Tournament {
     this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS hooks (fish_id TEXT PRIMARY KEY, player TEXT, sp INT, cls INT, lb REAL, stamina INT, t INT, landed INT DEFAULT 0)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS catches (player TEXT, name TEXT, sp INT, lb REAL, t INT, look TEXT)`);
+    try { this.sql.exec(`ALTER TABLE catches ADD COLUMN released INT DEFAULT 0`); } catch {}   // player let it go (livewell limit / non-bass)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS lastHook (player TEXT PRIMARY KEY, t INT)`);
   }
   open(tid) { return tournamentId(Date.now()) === tid; }
@@ -296,19 +297,20 @@ export class Tournament {
       const name = String(b.name || 'ANGLER').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 12) || 'ANGLER';
       this.sql.exec(`UPDATE hooks SET landed=1 WHERE fish_id=?`, b.fishId);
       const look = String(b.look || '').replace(/[^a-z0-9_\/|]/g, '').slice(0, 64);
-      this.sql.exec(`INSERT INTO catches VALUES (?,?,?,?,?,?)`, b.id, name, h.sp, h.lb, now, look);
+      this.sql.exec(`INSERT INTO catches (player, name, sp, lb, t, look) VALUES (?,?,?,?,?,?)`, b.id, name, h.sp, h.lb, now, look);
       await this.env.INDEX.get(this.env.INDEX.idFromName('index')).fetch(new Request('https://x/played', { method: 'POST', body: JSON.stringify({ id: b.id, tid: b.tid }) }));
       const c = { sp: h.sp, lb: h.lb, name: SPECIES[h.sp].name, at: now };
       this.broadcast({ t: 'catch', id: b.id, who: name, ...c });
       return json({ ok: true, catch: c });
     }
-    if (url.pathname === '/me') return json({ catches: this.sql.exec(`SELECT sp, lb, t AS at FROM catches WHERE player=? ORDER BY t`, b.id).toArray() });
+    if (url.pathname === '/me') return json({ catches: this.sql.exec(`SELECT sp, lb, t AS at, released FROM catches WHERE player=? ORDER BY t`, b.id).toArray() });
+    if (url.pathname === '/release') { this.sql.exec(`UPDATE catches SET released=1 WHERE player=? AND t=?`, b.id, Number(b.at) || 0); return json({ ok: true }); }
     if (url.pathname === '/board') return json(this.board(b.tid));
     return bad('route', 404);
   }
 
   board(tid) {
-    const rows = this.sql.exec(`SELECT player, name, sp, lb, look FROM catches`).toArray()
+    const rows = this.sql.exec(`SELECT player, name, sp, lb, look FROM catches WHERE released=0`).toArray()
       .map(r => ({ ...r, score: scoreLb(r) })).sort((a, b) => b.score - a.score);
     const by = new Map();
     let bonus = null;   // side award: heaviest non-bass fish of the day
@@ -316,7 +318,7 @@ export class Tournament {
       const e = by.get(r.player) || { id: r.player, name: r.name, look: r.look, fish: 0, total: 0, big: 0 };
       if (e.fish < RULES.scoreFish) { e.fish++; e.total += r.score; }
       if (isBass(r.sp)) e.big = Math.max(e.big, r.lb);
-      if (!isBass(r.sp) && (!bonus || r.lb > bonus.lb)) bonus = { id: r.player, name: r.name, species: SPECIES[r.sp].name, lb: r.lb };
+      // side award for non-bass is off while only bass score
       e.name = r.name; by.set(r.player, e);
     }
     const list = [...by.values()].map(e => ({ ...e, total: Math.round(e.total * 10) / 10 }))
