@@ -118,7 +118,7 @@ export class Tournament {
     const lakeId = lakeFor(tid), spot = spotId === 'open_water' ? OPEN_WATER : spotById(lakeId, spotId);
     if (!spot) return [];
     const done = new Map(this.sql.exec(`SELECT slot, gen, at FROM caught WHERE spot=?`, spot.id).toArray().map(r => [r.slot, r])), now = Date.now(), out = [];
-    for (let s = 0; s < slotsFor(spot, tid); s++) {
+    for (let s = 0; s < slotsFor(spot, tid, now); s++) {
       const e = done.get(s);
       if (e && now - e.at < REFILL_MS) continue;
       const f = slotFish(tid, lakeId, spot, s, e ? e.gen : 0); if (f) out.push(f);

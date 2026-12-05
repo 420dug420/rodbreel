@@ -1,8 +1,8 @@
 // Sound: Web Audio. One context, every sound decoded once. Loops are named channels that fade in/out and can
 // change speed (playbackRate); one-shots vary pitch a little. Sound starts after the first key or tap (browser rule).
 // M mutes (remembered). MP3 adds silent padding at both ends, so loops trim it off and loop on the real audio.
-const FILES = ['amb_wind', 'amb_rain', 'reel', 'reel_load', 'drag', 'motor_idle', 'motor_run', 'bump', 'splash_s', 'splash_m', 'splash_b'];
-const VOL = { amb_wind: 0.4, amb_rain: 0.45, reel: 0.7, reel_load: 0.8, drag: 0.8, motor_idle: 0.32, motor_run: 0.32, bump: 0.9, splash_s: 0.8, splash_m: 0.9, splash_b: 1 };
+const FILES = ['amb_wind', 'amb_rain', 'reel', 'reel_load', 'drag', 'motor_idle', 'motor_run', 'bump', 'splash_s', 'splash_m', 'splash_b', 'thunder'];
+const VOL = { amb_wind: 0.4, amb_rain: 0.45, reel: 0.7, reel_load: 0.8, drag: 0.8, motor_idle: 0.32, motor_run: 0.32, bump: 0.9, splash_s: 0.8, splash_m: 0.9, splash_b: 1, thunder: 0.9 };
 let ac = null, master = null, sfxBus = null, musicBus = null, buf = {}, loops = {}, muted = false;
 let vols = { sfx: 0.8, music: 0.7 };                 // Esc → SOUND sliders, remembered
 try { muted = localStorage.getItem('bassgame.mute') === '1'; Object.assign(vols, JSON.parse(localStorage.getItem('bassgame.vol') || '{}')); } catch {}

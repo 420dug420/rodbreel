@@ -3,6 +3,7 @@ let speechMsg = null, speechT = 0;
 import { state } from '../state.js';
 import { CONFIG } from '../config.js';
 import { localParts } from '../shared/rules.js';
+import { sfx } from '../sound.js';
 
 export const PALETTE = {
   boats: ['#c03030', '#3060c0', '#e0c030', '#30a050', '#a040c0', '#e07020', '#e0e0e0', '#303030'],
@@ -17,6 +18,7 @@ export function clock() {
 }
 // light through the day (real Toronto clock, tournament runs to 9 PM) + fog. cx, cy: clear spot (boat) in fog.
 let skyT = 0, skyHr = 12;
+const storm = { next: 0, flash: -1e9, boom: 0 };
 export function skyOverlay(w, h, weather, cx = null, cy = null) {
   if (Date.now() - skyT > 15000) { const t = localParts(Date.now()); skyHr = t.h + t.min / 60; skyT = Date.now(); }   // clock read every 15 s
   const hr = skyHr;
@@ -27,6 +29,15 @@ export function skyOverlay(w, h, weather, cx = null, cy = null) {
   if (hr < 5) { a = b = [0, 30, 40, 90, 0.4]; }
   const f = a === b ? 0 : (hr - a[0]) / (b[0] - a[0]), mix = j => a[j] + (b[j] - a[j]) * f, al = mix(4);
   if (al > 0.005) { ctx.fillStyle = `rgba(${mix(1) | 0},${mix(2) | 0},${mix(3) | 0},${al.toFixed(3)})`; ctx.fillRect(0, 0, w, h); }
+  if (weather === 6) {                                                         // storm: dark sky, lightning every 3-8 s, thunder after
+    ctx.fillStyle = 'rgba(20,28,40,0.28)'; ctx.fillRect(0, 0, w, h);
+    const now = performance.now();
+    if (!storm.next) storm.next = now + 3000 + Math.random() * 5000;
+    if (now >= storm.next) { storm.flash = now; storm.next = now + 3000 + Math.random() * 5000; storm.boom = now + 300 + Math.random() * 1700; }
+    if (storm.boom && now >= storm.boom) { storm.boom = 0; sfx('thunder', { vol: 0.6 + Math.random() * 0.4 }); }
+    const fa = Math.max(0, 1 - (now - storm.flash) / 160) * 0.45;           // a brief brightening, no strobing
+    if (fa > 0.01) { ctx.fillStyle = `rgba(235,240,255,${fa.toFixed(3)})`; ctx.fillRect(0, 0, w, h); }
+  } else storm.next = 0;
   if (weather === 7) {                                                         // fog: thick except near the boat
     if (cx == null) { ctx.fillStyle = 'rgba(200,208,212,0.35)'; ctx.fillRect(0, 0, w, h); return; }
     const g = ctx.createRadialGradient(cx, cy, 40, cx, cy, 170);
@@ -43,8 +54,12 @@ export function chip(str, x, y, color = UI.cream, align = 'l') {
   return w;
 }
 // Top bar: water temp (left), weigh-in countdown (centre), clock (right)
+// the shown water temperature eases toward the real one, one ROM raw step (0.4 F) at a time
+let shownT = null, shownTick = 0;
 export function topHud(tempF) {
-  chip(`WATER ${tempF.toFixed(1)}F`, 3, 3, UI.cream);
+  if (shownT == null || Math.abs(tempF - shownT) > 30) shownT = tempF;
+  else if (++shownTick % 8 === 0) shownT += Math.max(-0.4, Math.min(0.4, tempF - shownT));
+  chip(`WATER ${shownT.toFixed(1)}F`, 3, 3, UI.cream);
   const mins = state.minutesToClose();
   chip(`WEIGH-IN ${Math.floor(mins / 60)}H${String(mins % 60).padStart(2, '0')}`, CONFIG.W / 2, 3, UI.hi, 'c');
   chip(clock(), CONFIG.W - 3, 3, UI.cream, 'r');

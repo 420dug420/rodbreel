@@ -89,7 +89,7 @@ export const lakeScreen = {
     }
     if (Math.abs(b.v) < 0.02) b.v = 0;
     // sound: ambience (+ rain); motor idles when stopped, runs up in pitch with speed
-    loop('amb_wind', 1); loop('amb_rain', [3, 4].includes(state.weather) ? 1 : 0); loop('reel', 0); loop('reel_load', 0); loop('drag', 0);
+    loop('amb_wind', state.weather === 5 ? 1.8 : state.weather === 6 ? 1.4 : 1); loop('amb_rain', [3, 4, 6].includes(state.weather) ? (state.weather === 6 ? 1.3 : 1) : 0); loop('reel', 0); loop('reel_load', 0); loop('drag', 0);
     { const sp = Math.min(1, Math.abs(b.v) / 2); loop('motor_idle', sp < 0.05 ? 1 : Math.max(0, 0.6 - sp)); loop('motor_run', sp < 0.05 ? 0 : 0.35 + 0.65 * sp, 0.8 + 0.4 * sp); }
     // marina slip: arm after first leaving, trigger when stopped inside
     if (!this.inSlip()) b.leftSlip = true;

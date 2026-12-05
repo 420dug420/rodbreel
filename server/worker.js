@@ -125,26 +125,28 @@ const SPOT_INDEX = Object.fromEntries(SPOTS.map((s, i) => [s.id, i]));
 // hand-off habitat → spot type used by the lure tables
 const HABITAT = { open: 0, marina: 1, pads: 3, marsh: 5, stone: 8, dock: 9, laydown: 12 };
 
-// rhythm: 4 max gaps (frames) between retrieve inputs; 0 = no limit. need = good steps per +1 attraction.
+// rhythm: ROM limits on how long each input may be HELD between release events, in frames: [reel, sideways (A/D),
+// rod up (S), rod down (W)]; 0 = no limit. need = good releases in a row before the ROM resets rhythm.
+// depthClass (ROM): top / dive / hold (sinks idle, holds reeled) / rise (sinks idle, rises reeled) / jig.
 // spot: bonus 0–40 by spot id. species: bonus 0–60 by species id. depth: running depth in ft.
 // sink: ft/s when idle (0 = floats). weedless: fewer snags.
 const LURES = [
-  { id: 'spinner',     name: 'SPINNER',      desc: 'FLASHING BLADE. PANFISH CAN\'T RESIST.', depth: 4,  sink: 1.0, rhythm: [40, 0, 0, 0],    need: 24, spot: {}, species: { black_crappie: 30, bluegill: 30, walleye: 40, yellow_perch: 40, rock_bass: 30 } },
-  { id: 'popper',      name: 'POPPER',       desc: 'TOPWATER. SPLASH IT NEAR COVER.',          depth: 0,  sink: 0,   rhythm: [40, 40, 40, 30],  need: 18, spot: { trees: 30, timber: 30 }, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
-  { id: 'rattle',      name: 'RATTLE BAIT',  desc: 'LOUD. CALLS FISH FROM A DISTANCE.',        depth: 6,  sink: 1.5, rhythm: [40, 40, 40, 40],  need: 18, spot: { trees: 40, timber: 40 }, species: { largemouth_bass: 20, smallmouth_bass: 20 } },
-  { id: 'stick',       name: 'STICKBAIT',    desc: 'WALK IT SIDE TO SIDE ON TOP.',             depth: 0,  sink: 0,   rhythm: [0, 40, 40, 0],    need: 18, spot: {}, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
-  { id: 'minnow',      name: 'MINNOW',       desc: 'LOOKS LIKE LUNCH TO ANYTHING.',            depth: 5,  sink: 0.5, rhythm: [40, 40, 40, 40],  need: 18, spot: { open: 35, marina: 35, rocks: 35, piles: 35, dump: 35, buoys: 35 }, species: { largemouth_bass: 30, smallmouth_bass: 40, walleye: 40, northern_pike: 60 } },
-  { id: 'crank',       name: 'CRANKBAIT',    desc: 'DIVES DEEP ON A STEADY RETRIEVE.',         depth: 12, sink: 0,   rhythm: [80, 80, 80, 80],  need: 18, spot: { open: 30, marina: 30, bridge: 30, rocks: 30, piles: 30, dump: 30, buoys: 30 }, species: { largemouth_bass: 40, smallmouth_bass: 40, walleye: 40 } },
-  { id: 'vibe',        name: 'LIPLESS VIBE', desc: 'BUZZES THROUGH THE WATER.',                depth: 8,  sink: 2.0, rhythm: [80, 80, 80, 0],   need: 24, spot: { bridge: 35 }, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
-  { id: 'inline',      name: 'INLINE SPIN',  desc: 'SMALL AND QUICK.',                         depth: 3,  sink: 1.0, rhythm: [40, 80, 80, 0],   need: 24, spot: { bridge: 35 }, species: { black_crappie: 40, bluegill: 40, yellow_perch: 40, rock_bass: 40 } },
-  { id: 'jig',         name: 'JIG',          desc: 'HOP IT ALONG THE BOTTOM.',                 depth: 20, sink: 3.0, rhythm: [40, 80, 80, 0],   need: 24, spot: { pads: 30, reeds: 30 }, species: { largemouth_bass: 40 } },
-  { id: 'worm',        name: 'SOFT WORM',    desc: 'SLOW. DEADLY WHEN NOTHING ELSE WORKS.',    depth: 20, sink: 1.0, rhythm: [40, 40, 40, 0],   need: 24, spot: { dam: 25, bridge: 25 }, species: { largemouth_bass: 40, smallmouth_bass: 30, channel_catfish: 60 } },
-  { id: 'grub',        name: 'GRUB',         desc: 'CURLY TAIL. EVERYTHING EATS IT.',          depth: 10, sink: 1.5, rhythm: [40, 40, 40, 0],   need: 24, spot: { bridge: 30 }, species: { largemouth_bass: 30, smallmouth_bass: 40, black_crappie: 40, bluegill: 40, walleye: 30, yellow_perch: 30, rock_bass: 40 } },
-  { id: 'frog',        name: 'FROG',         desc: 'WEEDLESS. DRAG IT OVER THE PADS.',         depth: 0,  sink: 0,   rhythm: [40, 40, 40, 40],  need: 18, spot: { pads: 40 }, species: { largemouth_bass: 30 }, weedless: true },
-  { id: 'spinnerbait', name: 'SPINNERBAIT',  desc: 'BLADES AND SKIRT. WORKS ALMOST ANYWHERE.', depth: 6,  sink: 1.0, rhythm: [40, 40, 40, 40],  need: 24, spot: { open: 25, marina: 25, weeds: 25, pads: 25, reeds: 25, dam: 25, bridge: 25, rocks: 25, piles: 25, dump: 25, buoys: 25 }, species: { largemouth_bass: 40, walleye: 60 } },
-  { id: 'buzz',        name: 'BUZZBAIT',     desc: 'CHURNS THE SURFACE.',                      depth: 0,  sink: 0,   rhythm: [40, 40, 40, 40],  need: 24, spot: { weeds: 35, pads: 35, trees: 35, reeds: 35, timber: 35 }, species: { largemouth_bass: 40, smallmouth_bass: 30 }, weedless: true },
-  { id: 'craw',        name: 'CRAWDAD',      desc: 'CRAWL IT OVER THE ROCKS.',                 depth: 18, sink: 2.0, rhythm: [40, 40, 40, 0],   need: 24, spot: { weeds: 25, pads: 25, reeds: 25, dam: 25, rocks: 25 }, species: { largemouth_bass: 40, smallmouth_bass: 40, northern_pike: 60 } },
-  { id: 'tube',        name: 'TUBE',         desc: 'SPIRALS AS IT FALLS.',                     depth: 15, sink: 2.0, rhythm: [40, 40, 40, 0],   need: 24, spot: { dam: 30 }, species: { largemouth_bass: 40, smallmouth_bass: 30 } },
+  { id: 'spinner',     name: 'SPINNER',      desc: 'FLASHING BLADE. PANFISH CAN\'T RESIST.', depthClass: 'rise', depth: 4,  sink: 1.0, rhythm: [40, 0, 0, 0],    need: 24, spot: {}, species: { black_crappie: 30, bluegill: 30, walleye: 40, yellow_perch: 40, rock_bass: 30 } },
+  { id: 'popper',      name: 'POPPER',       desc: 'TOPWATER. SPLASH IT NEAR COVER.',          depthClass: 'top', depth: 0,  sink: 0,   rhythm: [40, 40, 40, 30],  need: 18, spot: { trees: 30, timber: 30 }, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
+  { id: 'rattle',      name: 'RATTLE BAIT',  desc: 'LOUD. CALLS FISH FROM A DISTANCE.',        depthClass: 'top', depth: 0,  sink: 0,   rhythm: [40, 40, 40, 40],  need: 18, spot: { trees: 40, timber: 40 }, species: { largemouth_bass: 20, smallmouth_bass: 20 } },
+  { id: 'stick',       name: 'STICKBAIT',    desc: 'WALK IT SIDE TO SIDE ON TOP.',             depthClass: 'top', depth: 0,  sink: 0,   rhythm: [0, 40, 40, 0],    need: 18, spot: {}, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
+  { id: 'minnow',      name: 'MINNOW',       desc: 'LOOKS LIKE LUNCH TO ANYTHING.',            depthClass: 'dive', depth: 5,  sink: 0.5, rhythm: [40, 40, 40, 40],  need: 18, spot: { open: 35, marina: 35, rocks: 35, piles: 35, dump: 35, buoys: 35 }, species: { largemouth_bass: 30, smallmouth_bass: 40, walleye: 40, northern_pike: 60 } },
+  { id: 'crank',       name: 'CRANKBAIT',    desc: 'DIVES DEEP ON A STEADY RETRIEVE.',         depthClass: 'dive', depth: 12, sink: 0,   rhythm: [80, 80, 80, 80],  need: 18, spot: { open: 30, marina: 30, bridge: 30, rocks: 30, piles: 30, dump: 30, buoys: 30 }, species: { largemouth_bass: 40, smallmouth_bass: 40, walleye: 40 } },
+  { id: 'vibe',        name: 'LIPLESS VIBE', desc: 'BUZZES THROUGH THE WATER.',                depthClass: 'hold', depth: 8,  sink: 2.0, rhythm: [80, 80, 80, 0],   need: 24, spot: { bridge: 35 }, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
+  { id: 'inline',      name: 'INLINE SPIN',  desc: 'SMALL AND QUICK.',                         depthClass: 'hold', depth: 3,  sink: 1.0, rhythm: [40, 80, 80, 0],   need: 24, spot: { bridge: 35 }, species: { black_crappie: 40, bluegill: 40, yellow_perch: 40, rock_bass: 40 } },
+  { id: 'jig',         name: 'JIG',          desc: 'HOP IT ALONG THE BOTTOM.',                 depthClass: 'jig', depth: 20, sink: 3.0, rhythm: [40, 80, 80, 0],   need: 24, spot: { pads: 30, reeds: 30 }, species: { largemouth_bass: 40 } },
+  { id: 'worm',        name: 'SOFT WORM',    desc: 'SLOW. DEADLY WHEN NOTHING ELSE WORKS.',    depthClass: 'hold', depth: 20, sink: 1.0, rhythm: [40, 40, 40, 0],   need: 24, spot: { dam: 25, bridge: 25 }, species: { largemouth_bass: 40, smallmouth_bass: 30, channel_catfish: 60 } },
+  { id: 'grub',        name: 'GRUB',         desc: 'CURLY TAIL. EVERYTHING EATS IT.',          depthClass: 'hold', depth: 10, sink: 1.5, rhythm: [40, 40, 40, 0],   need: 24, spot: { bridge: 30 }, species: { largemouth_bass: 30, smallmouth_bass: 40, black_crappie: 40, bluegill: 40, walleye: 30, yellow_perch: 30, rock_bass: 40 } },
+  { id: 'frog',        name: 'FROG',         desc: 'WEEDLESS. DRAG IT OVER THE PADS.',         depthClass: 'top', depth: 0,  sink: 0,   rhythm: [40, 40, 40, 40],  need: 18, spot: { pads: 40 }, species: { largemouth_bass: 30 }, weedless: true },
+  { id: 'spinnerbait', name: 'SPINNERBAIT',  desc: 'BLADES AND SKIRT. WORKS ALMOST ANYWHERE.', depthClass: 'hold', depth: 6,  sink: 1.0, rhythm: [40, 40, 40, 40],  need: 24, spot: { open: 25, marina: 25, weeds: 25, pads: 25, reeds: 25, dam: 25, bridge: 25, rocks: 25, piles: 25, dump: 25, buoys: 25 }, species: { largemouth_bass: 40, walleye: 60 } },
+  { id: 'buzz',        name: 'BUZZBAIT',     desc: 'CHURNS THE SURFACE.',                      depthClass: 'rise', depth: 4,  sink: 1.0,   rhythm: [40, 40, 40, 40],  need: 24, spot: { weeds: 35, pads: 35, trees: 35, reeds: 35, timber: 35 }, species: { largemouth_bass: 40, smallmouth_bass: 30 }, weedless: true },
+  { id: 'craw',        name: 'CRAWDAD',      desc: 'CRAWL IT OVER THE ROCKS.',                 depthClass: 'hold', depth: 18, sink: 2.0, rhythm: [40, 40, 40, 0],   need: 24, spot: { weeds: 25, pads: 25, reeds: 25, dam: 25, rocks: 25 }, species: { largemouth_bass: 40, smallmouth_bass: 40, northern_pike: 60 } },
+  { id: 'tube',        name: 'TUBE',         desc: 'SPIRALS AS IT FALLS.',                     depthClass: 'hold', depth: 15, sink: 2.0, rhythm: [40, 40, 40, 0],   need: 24, spot: { dam: 30 }, species: { largemouth_bass: 40, smallmouth_bass: 30 } },
 ];
 const COLORS = ['BRIGHT', 'NATURAL'];
 
@@ -203,8 +205,8 @@ function waterTemp(lakeId, spot, hour, weather, tid) {
   return Math.round((base + day + sun + diurnal) * 10) / 10;
 }
 
-// Activity 0..70: peaks at 76°F, falls 2.5 per °F away (ROM slope: 1 raw step = 0.4°F).
-function activity(tempF) { return Math.max(0, Math.round(70 - Math.abs(tempF - 76) * 2.5)); }
+// Activity 0..100 (ROM scale): peaks at 76°F, falls 2.5 per °F away (ROM slope: 1 raw step = 0.4°F).
+function activity(tempF) { return Math.max(0, Math.round(100 - Math.abs(tempF - 76) * 2.5)); }
 
 // Interest of one fish toward the current presentation. ctx: { tempF, hour, spotType, lureIdx, color, rhythm 0..40 }
 function interest(sp, cls, ctx) {
@@ -214,7 +216,7 @@ function interest(sp, cls, ctx) {
   v += lure.species[sid] || 0;
   const warm = ctx.tempF >= 64 && ctx.tempF < 88;
   if ((ctx.color === 0) === warm) v += 20;                 // bright in warm water, natural in cold
-  if (ctx.hour < 8 || ctx.hour >= 18) v += 20;             // dawn / evening feed (real local time)
+  if (ctx.hour < 8 || ctx.hour >= 16) v += 20;             // ROM: morning / afternoon feed (real local time)
   v += ctx.rhythm || 0;
   return Math.max(0, Math.min(131, v));
 }
@@ -225,7 +227,7 @@ function rollCast({ lakeId, spotId, lureIdx, color, tempF, hour }, seed) {
   const r = rng(seed), spot = spotById(lakeId, spotId);
   if (!spot) return null;
   const act = activity(tempF);
-  if (r() >= spot.chance * (0.75 + act / 140)) return null;            // 0.75× when dead cold, 1.25× at peak
+  if (r() >= spot.chance * (0.75 + act / 200)) return null;            // 0.75× when dead cold, 1.25× at peak
   const st = spotType(spot), lure = LURES[lureIdx];
   const opts = spotWeights(spot)
     .map(([id, w]) => [SPECIES_INDEX[id], w * (1 + (lure.species[id] || 0) / 40)]);
@@ -252,17 +254,30 @@ const R = (tid, ...k) => rng(hashStr(seedFor(tid) + ':' + k.join(':')));
 // one scene variant per spot per day
 function variantFor(tid, spotId, pool) { return pool[Math.floor(R(tid, 'variant', spotId)() * pool.length)]; }
 
-// weather: sunny, overcast, light rain, rain or fog (indices into WEATHER); ~40% of days change once, between 11:00 and 17:00
-const DAY_WEATHER = [1, 2, 3, 4, 7];
+// weather (ROM-style): the day starts from a weighted table, then changes 1-3 times at seeded hours through a
+// transition table. Indices into WEATHER: 1 sunny, 2 overcast, 3 light rain, 4 rain, 5 windy, 6 storm, 7 fog.
+const DAY_WEATHER = [1, 2, 3, 4, 5, 6, 7];
+const START = { 1: 20, 2: 20, 3: 15, 4: 12, 5: 15, 6: 6, 7: 12 };                 // balanced; storms now and then
+const NEXT = { 1: { 2: 5, 5: 3, 7: 2 }, 2: { 1: 3, 3: 4, 5: 2, 4: 1 }, 3: { 4: 4, 2: 4, 6: 2 }, 4: { 6: 3, 3: 5, 2: 2 },
+  5: { 1: 3, 2: 4, 6: 3 }, 6: { 4: 6, 2: 4 }, 7: { 1: 5, 2: 5 } };
+const pickW = (tab, x) => { const e = Object.entries(tab), t = e.reduce((s, [, w]) => s + w, 0); let v = x * t; for (const [k, w] of e) if ((v -= w) < 0) return +k; return +e[0][0]; };
 function weatherPlan(tid) {
-  const r = R(tid, 'weather'), w0 = DAY_WEATHER[Math.floor(r() * DAY_WEATHER.length)];
-  if (r() >= 0.4) return { start: w0, change: null };
-  let w1 = DAY_WEATHER[Math.floor(r() * DAY_WEATHER.length)]; if (w1 === w0) w1 = DAY_WEATHER[(DAY_WEATHER.indexOf(w0) + 1) % DAY_WEATHER.length];
-  return { start: w0, change: { hour: 11 + Math.floor(r() * 7), to: w1 } };
+  const r = R(tid, 'weather2'), start = pickW(START, r()), n = 1 + Math.floor(r() * 3), hours = new Set();
+  while (hours.size < n) hours.add(6 + Math.floor(r() * 14));                     // between 06:00 and 19:00
+  let w = start; const changes = [...hours].sort((a, b) => a - b).map(hour => ({ hour, to: (w = pickW(NEXT[w], r())) }));
+  return { start, changes };
 }
-function weatherAt(tid, hour) { const p = weatherPlan(tid); return p.change && hour >= p.change.hour ? p.change.to : p.start; }
+// the tournament day runs 21:00 → 21:00, so 21:00-23:59 is its start, before any change
+function weatherAt(tid, hour) {
+  const p = weatherPlan(tid), h = hour >= 21 ? -1 : hour; let w = p.start;
+  for (const c of p.changes) if (h >= c.hour) w = c.to;
+  return w;
+}
 // how weather moves fish (bite chance multiplier): overcast / drizzle best, bright sun worst
-const WEATHER_BITE = { 1: 0.8, 2: 1.15, 3: 1.25, 4: 1.1, 7: 1.0 };
+const WEATHER_BITE = { 1: 0.8, 2: 1.15, 3: 1.25, 4: 1.1, 5: 0.95, 6: 0.9, 7: 1.0 };
+// ROM: weather adds -2..+2 fish to each school. Spots have 1-5 fish, so with weather 1-7 (7 only when a 5-fish spot
+// gets the best weather).
+const WEATHER_FISH = { 1: -1, 2: 1, 3: 2, 4: 1, 5: 0, 6: -2, 7: 0 };
 
 // ROM fish (handoff 4): each spot gets one of Bassin's lake-0 zone pools per day; a fish takes a random slot of
 // the pool for its type 0-3 → speed (2:3:4:5) and fight strength (0-1 strong, 2-3 weak), hidden from the player.
@@ -282,7 +297,11 @@ const LB_MEAN = 1.8;                // weight = 0.5 + exponential(mean 1.8): ope
 const BIG_SIZE = 5;                 // 6.5 lb+: usually a home of its own
 const zoneFor = (tid, spotId) => Math.floor(R(tid, 'zone', spotId)() * ROM_POOLS.length);   // random pool per spot per day
 // how many fish live at a spot today: 1-5 (tid optional for old callers: then 3)
-const slotsFor = (spot, tid) => tid ? 1 + Math.floor(R(tid, 'count', spot.id)() * 5) : 3;
+const slotsFor = (spot, tid, now = Date.now()) => {
+  if (!tid) return 3;
+  const base = 1 + Math.floor(R(tid, 'count', spot.id)() * 5), w = weatherAt(tid, localParts(now).h);
+  return Math.max(1, Math.min(7, base + (WEATHER_FISH[w] || 0)));
+};
 // shared home areas at a spot today: 1-5; big fish mostly get their own (home id 100 + slot)
 const homesFor = (tid, spotId) => 1 + Math.floor(R(tid, 'homes', spotId)() * 5);
 function homeOf(tid, spotId, slot, size) {
@@ -321,7 +340,7 @@ function markCaught(tid, spotId, slot) {
 function spotFishNow(tid, lakeId, spot, now = Date.now()) {
   if (!spot) return []; const spotId = spot.id;
   const m = caughtMap(tid), out = [];
-  for (let s = 0; s < slotsFor(spot, tid); s++) {
+  for (let s = 0; s < slotsFor(spot, tid, now); s++) {
     const e = m[`${spotId}#${s}`];
     if (e && now - e.at < REFILL_MS) continue;
     const f = slotFish(tid, lakeId, spot, s, e ? e.gen : 0); if (f) out.push(f);
@@ -436,7 +455,7 @@ export class Tournament {
     const lakeId = lakeFor(tid), spot = spotId === 'open_water' ? OPEN_WATER : spotById(lakeId, spotId);
     if (!spot) return [];
     const done = new Map(this.sql.exec(`SELECT slot, gen, at FROM caught WHERE spot=?`, spot.id).toArray().map(r => [r.slot, r])), now = Date.now(), out = [];
-    for (let s = 0; s < slotsFor(spot, tid); s++) {
+    for (let s = 0; s < slotsFor(spot, tid, now); s++) {
       const e = done.get(s);
       if (e && now - e.at < REFILL_MS) continue;
       const f = slotFish(tid, lakeId, spot, s, e ? e.gen : 0); if (f) out.push(f);

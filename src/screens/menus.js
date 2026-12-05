@@ -1,7 +1,6 @@
 // Caught fish, tackle box, livewell, weigh-in.
 import { ctx, text, ctext, box, panel, UI, input, go, art, wrap, title as header } from '../engine.js';
 import { drawLure, lureCentre } from '../lurewater.js';
-import { WORK_TIP, workOf } from './fishing.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, COLORS } from '../shared/tackle.js';
@@ -131,7 +130,6 @@ export const tackleScreen = {
     box(36, 196, W - 72, 72);
     text(L.name + ':', 46, 206);
     wrap(L.desc, 48).slice(0, 2).forEach((l, i) => text(l, 46, 220 + i * 12));
-    text(`WORK IT: ${WORK_TIP[workOf(L.id)]}${L.id === 'frog' ? '. LILY PADS ONLY' : ''}`, 46, 248, UI.hi);
     if (T.pickColor) {
       box(W / 2 - 70, 120, 140, 40, '#102060', '#f0d060');
       COLORS.forEach((c, i) => text((i === T.csel ? '>' : ' ') + c, W / 2 - 62 + i * 66, 136, i === T.csel ? '#fff' : '#8090b0'));

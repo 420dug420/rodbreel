@@ -22,3 +22,35 @@ for (let k = 0; k < 2000; k++) {
 }
 totals.sort((a, b) => a - b);
 console.log(`25 casts, half of encounters landed: best-5 median ${totals[1000].toFixed(1)} lb, top 1% ${totals[1980].toFixed(1)} lb`);
+
+// ---- fight (shared/fight.js): a "reasonable" bot player. Reels all the time, pulls with the rod now and then,
+// and on a run lets go of everything (75% notice it, after 15-40 frames). Landing rate by weight, how fights end.
+import { strainStep, startRun, SLACK_FRAMES, RUN } from '../src/shared/fight.js';
+import { minFightMs } from '../src/shared/rules.js';
+function fight(lb, type, rnd) {
+  const max = Math.round(lb * 5 * (type < 2 ? 1.25 : 0.8));
+  const F = { lb, max, st: max, run: 0, runT: 0, d: 30 + rnd() * 30, strainT: 0 };
+  let nextRun = RUN.firstMin + rnd() * RUN.firstRand, slack = 0, t = 0, rod = 0, notice = -1;
+  while (t < 60 * 600) {
+    t++;
+    if (F.run) { if (--F.runT <= 0) { F.run = 0; nextRun = RUN.gapMin + rnd() * RUN.gapRand; notice = -1; } }
+    else if (--nextRun <= 0) { if (startRun(F, rnd)) notice = rnd() < 0.75 ? 15 + Math.floor(rnd() * 25) : 1e9; else nextRun = 120; }
+    if (t % 60 === 0) rod = rnd();
+    const backOff = F.run && --notice <= 0;
+    const reel = !backOff, ry = !backOff && rod < 0.5 ? 1 : 0, rx = !backOff && rod >= 0.5 && rod < 0.8 ? 1 : 0;
+    const out = strainStep(F, reel, rx, ry, rnd, false); if (out) return out;
+    if (!reel) { if (++slack >= SLACK_FRAMES) return 'slack'; } else slack = 0;
+    const tired = 0.45 + 0.55 * Math.max(0, F.st) / F.max;
+    if (F.run) F.d += 0.1 * tired; else if (reel) F.d -= 0.07;
+    if (F.d <= 6 && t * 1000 / 60 >= minFightMs(F.max)) return 'landed';
+    if (F.d < 6) F.d = 6;
+  }
+  return 'timeout';
+}
+{
+  let seed = 7; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  for (const lb of [1, 2, 4, 6, 8, 10, 12, 16]) {
+    const res = {}; for (let i = 0; i < 2000; i++) { const o = fight(lb, i % 4, rnd); res[o] = (res[o] || 0) + 1; }
+    console.log(`fight ${String(lb).padStart(2)} lb: landed ${(res.landed || 0) / 20}%  escape ${(res.escape || 0) / 20}%  snap ${(res.snap || 0) / 20}%  slack ${(res.slack || 0) / 20}%`);
+  }
+}

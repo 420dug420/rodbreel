@@ -13,8 +13,8 @@ export function waterTemp(lakeId, spot, hour, weather, tid) {
   return Math.round((base + day + sun + diurnal) * 10) / 10;
 }
 
-// Activity 0..70: peaks at 76°F, falls 2.5 per °F away (ROM slope: 1 raw step = 0.4°F).
-export function activity(tempF) { return Math.max(0, Math.round(70 - Math.abs(tempF - 76) * 2.5)); }
+// Activity 0..100 (ROM scale): peaks at 76°F, falls 2.5 per °F away (ROM slope: 1 raw step = 0.4°F).
+export function activity(tempF) { return Math.max(0, Math.round(100 - Math.abs(tempF - 76) * 2.5)); }
 
 // Interest of one fish toward the current presentation. ctx: { tempF, hour, spotType, lureIdx, color, rhythm 0..40 }
 export function interest(sp, cls, ctx) {
@@ -24,7 +24,7 @@ export function interest(sp, cls, ctx) {
   v += lure.species[sid] || 0;
   const warm = ctx.tempF >= 64 && ctx.tempF < 88;
   if ((ctx.color === 0) === warm) v += 20;                 // bright in warm water, natural in cold
-  if (ctx.hour < 8 || ctx.hour >= 18) v += 20;             // dawn / evening feed (real local time)
+  if (ctx.hour < 8 || ctx.hour >= 16) v += 20;             // ROM: morning / afternoon feed (real local time)
   v += ctx.rhythm || 0;
   return Math.max(0, Math.min(131, v));
 }
@@ -35,7 +35,7 @@ export function rollCast({ lakeId, spotId, lureIdx, color, tempF, hour }, seed) 
   const r = rng(seed), spot = spotById(lakeId, spotId);
   if (!spot) return null;
   const act = activity(tempF);
-  if (r() >= spot.chance * (0.75 + act / 140)) return null;            // 0.75× when dead cold, 1.25× at peak
+  if (r() >= spot.chance * (0.75 + act / 200)) return null;            // 0.75× when dead cold, 1.25× at peak
   const st = spotType(spot), lure = LURES[lureIdx];
   const opts = spotWeights(spot)
     .map(([id, w]) => [SPECIES_INDEX[id], w * (1 + (lure.species[id] || 0) / 40)]);

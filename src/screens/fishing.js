@@ -7,7 +7,9 @@ import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, SPOTS } from '../shared/tackle.js';
 import { spotType } from '../shared/lakes.js';
-import { minFightMs, hashStr, SPECIES } from '../shared/rules.js';
+import { minFightMs, hashStr, SPECIES, RULES } from '../shared/rules.js';
+import { interest } from '../shared/bite.js';
+import { strainStep, startRun, RUN, STRAIN_FRAMES, SLACK_FRAMES } from '../shared/fight.js';
 import { cast, land, sendPresence, online, spotFish, hookFish, setGone } from '../net/net.js';
 import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
 import { activity } from '../shared/bite.js';
@@ -50,24 +52,8 @@ const MAXFT_OLD = 130;                       // strip / tall scenes: depth in ft
 // Longcast fields (1920×1536, flat, boat anchor from cast-layout.json): a fixed px-per-ft. ROM timing check in the
 // art brief: a ~37 ft cast moved the background ~569 px → about 15 px per ft. The far edge sits ~94 ft out.
 const PXFT = 15;
-// Fight style per species. run: how often it runs (×), speed: run pace, len: run length, jump / shake / roll: chance of a
-// surface moment at a run or between runs, bite: strike type weights [tap, pull, slam].
-const STYLE = {
-  largemouth_bass: { run: 1, speed: 1, len: 1, jump: 0.35, shake: 0.4, roll: 0.2, bite: [1, 2, 2] },
-  smallmouth_bass: { run: 1.3, speed: 1.2, len: 0.9, jump: 0.55, shake: 0.3, roll: 0.15, bite: [1, 1, 3] },
-  spotted_bass: { run: 1.1, speed: 1.1, len: 1, jump: 0.4, shake: 0.35, roll: 0.2, bite: [1, 2, 2] },
-  northern_pike: { run: 0.8, speed: 1.5, len: 1.5, jump: 0.15, shake: 0.5, roll: 0.25, bite: [0, 1, 4] },
-  walleye: { run: 0.6, speed: 0.8, len: 1.2, jump: 0.05, shake: 0.3, roll: 0.3, bite: [3, 2, 0] },
-  channel_catfish: { run: 0.7, speed: 0.7, len: 2, jump: 0, shake: 0.2, roll: 0.5, bite: [1, 3, 1] },
-  black_crappie: { run: 0.8, speed: 0.7, len: 0.6, jump: 0.05, shake: 0.2, roll: 0.3, bite: [4, 1, 0] },
-  bluegill: { run: 1.4, speed: 0.9, len: 0.5, jump: 0.05, shake: 0.2, roll: 0.4, bite: [4, 1, 0] },
-  yellow_perch: { run: 0.9, speed: 0.7, len: 0.6, jump: 0, shake: 0.2, roll: 0.3, bite: [4, 1, 0] },
-  rock_bass: { run: 1.1, speed: 0.9, len: 0.6, jump: 0.1, shake: 0.3, roll: 0.3, bite: [3, 2, 1] },
-};
-const style = sp => STYLE[SPECIES[sp].id] || STYLE.largemouth_bass;
-// strike types: hook-set window (frames) and how long S must be held to set it
-const BITES = { tap: { window: 40, hold: 6, msg: 'TAP...' }, pull: { window: 90, hold: 12, msg: 'IT\'S PULLING!' }, slam: { window: 55, hold: 8, msg: 'SLAM!' } };
-function pickBite(sp) { const w = style(sp).bite, t = w[0] + w[1] + w[2]; let x = r() * t; return x < w[0] ? 'tap' : x < w[0] + w[1] ? 'pull' : 'slam'; }
+// One shared fight for every fish (ROM): surface moments are looks only. Odds of each at a run / between runs.
+const SURF = { jump: 0.35, shake: 0.4, roll: 0.2 };
 const LC = () => !!(S && S.sc && S.sc.anchor);
 const MAXFT_ = () => LC() ? S.sc.anchor[1] / PXFT : MAXFT_OLD;
 const DEPTH = [6, 14, 26];                  // bottom (ft) by water layer
@@ -116,7 +102,7 @@ function play(name) { S.clip = name; S.clipStart = S.frame; }
 
 function newScene(arg) {
   const sc = { spot: arg.spot, sc: null, fx: fxList(), tempF: arg.tempF, frame: 0, mode: 'aim', aim: 0, power: 0, pdir: 1, clip: null, clipStart: 0,
-    lure: null, fish: null, enc: null, rhythm: 0, work: [], workGrade: 'POOR', fast: false, lastReelTap: -99, biting: false, lastPulse: 0, idle: 0, window: 0, F: null,
+    lure: null, fish: null, enc: null, rhythm: 0, rh: null, fast: false, lastReelTap: -99, biting: false, lastPulse: 0, idle: 0, window: 0, F: null,
     tension: 0, slack: 0, msg: null, msgT: 0, camX: 0, camY: 0 };
   sc.st = spotType(arg.spot); sc.bottom = DEPTH[SPOTS[sc.st].layer];
   return sc;
@@ -134,26 +120,26 @@ function pulse() {
 //   steady  (spinner, inline, spinnerbait): a slow straight line, reel held, no steering
 //   still   (frog): barely moving; huge in lily pads, poor anywhere else
 //   swing   (the rest): slow reel, changing direction every second or so
-export const WORK = { minnow: 'zigzag', crank: 'zigzag', stick: 'zigzag', spinner: 'steady', inline: 'steady', spinnerbait: 'steady' };   // frog: slow side to side (ROM ignores a still surface lure)
-export const workOf = id => WORK[id] || 'swing';
-export const WORK_TIP = { zigzag: 'FAST SIDE TO SIDE', steady: 'SLOW AND STRAIGHT', still: 'BARELY MOVE IT', swing: 'SLOW, SWING SIDE TO SIDE' };
-const band = (v, lo, hi, soft) => v < lo ? Math.max(0, 1 - (lo - v) / soft) : v > hi ? Math.max(0, 1 - (v - hi) / soft) : 1;
-function workScore(style) {                      // 0..1 over the last 3 s of input
-  const w = S.work, n = w.length; if (n < 60) return 0;
-  let reel = 0, steer = 0, moving = 0, flips = 0, last = 0;
-  for (const s of w) { if (s.r) reel++; if (s.d) { steer++; if (last && s.d !== last) flips++; last = s.d; } if (s.r || s.d) moving++; }
-  const rf = reel / n, sf = steer / n, mf = moving / n, fps = flips / (n / 60);   // flips per second
-  if (style === 'zigzag') return Math.min(1, fps / 2) * Math.min(1, rf / 0.35);
-  if (style === 'steady') return band(rf, 0.75, 1, 0.4) * (1 - Math.min(1, sf * 4));
-  if (style === 'still') return 1 - Math.min(1, mf / 0.25);
-  return band(fps, 0.35, 1.3, 0.6) * band(rf, 0.25, 0.85, 0.3) * Math.min(1, sf / 0.3);   // swing
-}
-function updateWork() {
-  const lure = LURES[state.lureIdx], style = workOf(lure.id);
-  S.work.push({ r: !!input.down.A, d: input.down.A ? S.rodX : 0 }); if (S.work.length > 180) S.work.shift();
-  const target = S.fast ? 0 : 40 * workScore(style);
-  S.rhythm += (target - S.rhythm) * 0.03;
-  S.workGrade = S.rhythm >= 28 ? 'GOOD' : S.rhythm >= 14 ? 'OK' : 'POOR';
+// Rhythm (ROM, literal): four counters count the frames each input is held: reel, sideways (A/D), rod up (S),
+// rod down (W). On any release every counter must be within the lure's limit (tackle.js rhythm[], 0 = no limit):
+// pass = streak +1 and rhythm +1 (max 40), fail = streak 0 and rhythm -1; then the counters reset. No release for
+// 128 frames resets the streak; every 30-80 frames without a release rhythm drops 1. A streak past the lure's
+// "need" resets rhythm to 0 (ROM flag; what follows is not decoded). Hidden from the player.
+function updateRhythm() {
+  const lure = LURES[state.lureIdx], R = S.rh || (S.rh = { c: [0, 0, 0, 0], prev: [false, false, false, false], streak: 0, quiet: 0, dec: 0, decAt: 30 + r() * 50 });
+  if (S.fast) { S.rhythm = 0; R.streak = 0; return; }
+  const held = [!!input.down.A, !!(input.down.left || input.down.right), !!input.down.down, !!input.down.up];
+  let released = false;
+  for (let i = 0; i < 4; i++) { if (held[i]) R.c[i]++; else if (R.prev[i]) released = true; R.prev[i] = held[i]; }
+  if (released) {
+    if (R.c.every((n, i) => !lure.rhythm[i] || n <= lure.rhythm[i])) {
+      if (++R.streak > lure.need) { R.streak = 0; S.rhythm = 0; } else S.rhythm = Math.min(40, S.rhythm + 1);
+    } else { R.streak = 0; S.rhythm = Math.max(0, S.rhythm - 1); }
+    R.c = [0, 0, 0, 0]; R.quiet = 0; R.dec = 0;
+  } else {
+    if (++R.quiet >= 128) R.streak = 0;
+    if (++R.dec >= R.decAt) { S.rhythm = Math.max(0, S.rhythm - 1); R.dec = 0; R.decAt = 30 + r() * 50; }
+  }
 }
 // frog: big bonus in a pad bed or on floating leaves, poor everywhere else
 function frogBonus() {
@@ -176,9 +162,21 @@ function surfaceLines(wind) {
   } else if (sc.glint) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(sc.glint, sx, sy, VW, VU, 0, 0, VW, VU); ctx.restore(); }
 }
 const FORCE_PLAIN = new URLSearchParams(location.search).get('fishart') === 'shadow';   // the shadow comparison stays as it was
-// how fast a lure floats back up when you stop reeling (ft/s): crank and minnow quickest, worm very slow
-const RISE = { crank: 1.2, minnow: 1.2, worm: 0.15 }, RISE_OTHER = 0.8;
-const riseOf = lure => lure.depth === 0 ? 99 : RISE[lure.id] ?? RISE_OTHER;
+// lure depth (ROM, five classes in tackle.js depthClass). ft per frame.
+//  top: always on the surface. dive: dives toward its depth while reeled (weak minnow / strong crank), floats up idle.
+//  hold: sinks idle, holds while reeled, reel + rod down (W) lets it sink again. rise: sinks idle, rises while reeled.
+//  jig: sinks idle, rises slowly while reeled, reel + W hops it up.
+function depthStep(lure, d, reeling, rodDown) {
+  const sink = (lure.sink || 1) / 60, bottom = S.bottom || 20;
+  switch (lure.depthClass) {
+    case 'top': return 0;
+    case 'dive': return reeling ? d + (lure.depth - d) * (lure.id === 'crank' ? 0.05 : 0.025) : Math.max(0, d - 1.2 / 60);
+    case 'hold': return reeling ? (rodDown ? Math.min(bottom, d + sink) : d) : Math.min(bottom, d + sink);
+    case 'rise': return reeling ? Math.max(0, d - 1 / 60) : Math.min(bottom, d + sink);
+    case 'jig': return reeling ? Math.max(0, d - (rodDown ? 4 : 0.5) / 60) : Math.min(bottom, d + sink);
+  }
+  return d;
+}
 function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
@@ -186,7 +184,7 @@ function reset(m) {
   if (m) say(m);
   if (S.fish && S.fish.slot != null) backToPop(S.fish);                             // missed / reeled away: it swims off
   if (S.F && S.F.pop && S.mode !== 'landing') backToPop({ ...S.F.pop, x: S.F.x, d: S.F.d });   // got off the hook
-  Object.assign(S, { mode: 'aim', lure: null, fish: null, claim: null, enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, work: [], fast: false, biting: false, clip: null, power: 0 }); }
+  Object.assign(S, { mode: 'aim', lure: null, fish: null, claim: null, enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, rh: null, fast: false, biting: false, clip: null, power: 0 }); }
 
 async function splash() {
   const L = S.lure, surf = surfAt(L.x, L.d);
@@ -277,6 +275,12 @@ function seesLure(f, L, mul) {
   const R = BOX_FT[Math.min(7, sz(f))] * mul, a = f.h ?? H8(f.h8 || 0), cx = f.x + Math.sin(a) * 0.5, cd = f.d + Math.cos(a) * 0.5;
   return Math.abs(L.x - cx) <= R && Math.abs(L.d - cd) <= R;
 }
+// interest of a fish at the lure (bite.js): activity by water temp, shyness by size, lure for the spot, colour,
+// feeding hours, rhythm. ROM ladder: under 60 rarely takes it, 60-90 often, 90+ nearly always.
+function takeChance(f) {
+  const I = interest(f.sp, f.cls || 0, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm + frogBonus() });
+  return I >= 90 ? 0.9 : I >= 60 ? 0.5 : 0.1;
+}
 function onLure(f) {                                 // ROM kind 3: on the lure, 1 s to set the hook
   const L = S.lure;
   S.pop.splice(S.pop.indexOf(f), 1);
@@ -285,8 +289,8 @@ function onLure(f) {                                 // ROM kind 3: on the lure,
   S.enc = { fishId: null, sp: f.sp, cls: f.cls, size: f.size, type: f.type, lb: f.lb, stamina: f.stamina, monster: f.monster };
   const enc = S.enc;
   S.claim = hookFish(S.spot, f).then(h => { if (S.enc === enc) enc.fishId = h.fishId; return h; }).catch(() => null);   // online: refused if someone else caught it
-  S.mode = 'bite'; S.window = 60; say('BITE! HOOK IT (S)', 60);
-  S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d);
+  S.mode = 'nibble'; S.window = 60 + Math.floor(r() * 90); say('NIBBLE... KEEP HOLDING REEL', 60);   // 1-2.5 s, then the 1 s hook window
+  S.fx.add('ring', L.x, L.d);
 }
 function updatePop() {
   const L = S.lure, live = L && S.mode === 'retrieve' && !L.onLand && !S.fast && L.d >= NEAR_BOAT;
@@ -298,10 +302,14 @@ function updatePop() {
       if (!live || !seesLure(f, L, mul)) leave(f);
       else {
         const m = Math.hypot(L.x - f.x, L.d - f.d), want = Math.atan2(L.x - f.x, L.d - f.d);
-        swim(f, m < 3 ? want : H8(toH8(want)), CHASE_FTS[f.type || 0] / 60, 0.2);   // 8 headings; straight in for the last few ft
+        const chase = CHASE_FTS[f.type || 0] / 60, sp = m < MOUTH ? Math.min(chase, (S.lureSpd || 0) + 0.01) : chase;   // at the lure: keep pace with it
+        swim(f, m < 3 ? want : H8(toH8(want)), sp, 0.2);              // 8 headings; straight in for the last few ft
         f.depth += Math.sign((L.depth || 0) - f.depth) * Math.min(0.08, Math.abs((L.depth || 0) - f.depth));
         move(f);
-        if (Math.hypot(L.x - f.x, L.d - f.d) < MOUTH) { onLure(f); return; }
+        if (Math.hypot(L.x - f.x, L.d - f.d) < MOUTH && S.frame - (f.rollAt ?? -999) >= 64) {   // at the lure: ROM interest check, again every 64 frames
+          f.rollAt = S.frame;
+          if (r() < takeChance(f)) { onLure(f); return; }
+        }
         continue;
       }
     }
@@ -367,7 +375,7 @@ function spookAt(L) { for (const f of S.pop || []) if (Math.hypot(f.x - L.x, f.d
 
 function hookset() {
   const f = S.fish, e = S.enc;
-  const F = S.F = { ...e, pop: f.slot != null ? f : null, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: (50 + r() * 90) / style(e.sp).run, slackT: 0, surfT: 120 + r() * 120, surf: null, tired: 1, seed: r() * 9, start: performance.now() };
+  const F = S.F = { ...e, pop: f.slot != null ? f : null, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: RUN.firstMin + r() * RUN.firstRand, slackT: 0, strainT: 0, surfT: 120 + r() * 120, surf: null, tired: 1, seed: r() * 9, start: performance.now() };
   S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0; say('FISH ON!', 60);
   if (!F.fishId && S.claim) S.claim.then(h => { if (S.F !== F) return; if (h) F.fishId = h.fishId; else reset('SOMEONE ELSE ALREADY CAUGHT THAT ONE.'); });
   if (F.lb >= 3.5 && r() < 0.5) F.surf = surfStart(F, 'jump', r() < 0.5 ? -1 : 1);   // ROM: 50% special action at the hookset
@@ -378,63 +386,31 @@ function hookset() {
 function updateFight() {
   const F = S.F, reeling = input.down.A, rx = S.rodX, ry = S.rodY;
   F.tired = 0.45 + 0.55 * Math.max(0, F.st) / F.max;             // 1 fresh → 0.45 spent
-  // surface moments need the rod: jump → lower it (W), head shake → pull up (S). Holding the wrong way for the whole
-  // animation snaps the line.
-  if (F.surf && (F.surf.clip === 'jump' || F.surf.clip === 'head_shake')) {
-    const want = F.surf.clip === 'jump' ? -1 : 1, s = F.surf;
-    s.frames = (s.frames || 0) + 1; if (ry === -want) s.wrong = (s.wrong || 0) + 1; else s.okAny = true;
-    if (ry === want) S.tension = Math.max(0, S.tension - 0.15);
-    if (!S.msgT) say(want < 0 ? 'JUMP! ROD DOWN (W)' : 'HEAD SHAKE! PULL UP (S)', 30);
-  }
-  if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = 120 + r() * 180; } }
+  if (F.surf && (F.surf.clip === 'jump' || F.surf.clip === 'head_shake') && !S.msgT) say(F.surf.clip === 'jump' ? 'IT JUMPED!' : 'HEAD SHAKE!', 30);
+  // runs (ROM): cost stamina, only while it has more than a quarter left
+  if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = RUN.gapMin + r() * RUN.gapRand; } }
   else if (--F.nextRun <= 0) {
-    if (F.st > F.max / 4) {                                   // runs only while it has strength left
-      const St = style(F.sp); F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * St.len * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
-      if (F.lb >= 3.5 && r() < style(F.sp).jump) F.surf = surfStart(F, 'jump', F.dir);     // medium and big fish jump; small ones don't
+    if (startRun(F, r)) {
+      if (F.lb >= 3.5 && r() < SURF.jump) F.surf = surfStart(F, 'jump', F.dir);     // medium and big fish jump; small ones don't
       say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
     } else F.nextRun = 120;
-    if (!F.run) F.nextRun = (120 + r() * 180) / style(F.sp).run;
   }
-  // between runs: now and then a roll, tail slap or a burst of head shakes at the surface; head shakes at the boat
+  // between runs: now and then a roll, tail slap or a burst of head shakes at the surface (looks only)
   if (!F.surf && !F.run && --F.surfT <= 0) {
     F.surfT = 180 + r() * 240;
-    const St = style(F.sp), pick = r() * (St.shake + St.roll + 0.15);
-    if (r() < 0.45 + St.shake * 0.3) { const c = pick < St.shake ? 'head_shake' : pick < St.shake + St.roll ? 'surface_roll' : 'tail_slap'; F.surf = surfStart(F, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
+    const pick = r() * (SURF.shake + SURF.roll + 0.15);
+    if (r() < 0.45 + SURF.shake * 0.3) { const c = pick < SURF.shake ? 'head_shake' : pick < SURF.shake + SURF.roll ? 'surface_roll' : 'tail_slap'; F.surf = surfStart(F, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
   }
-  // A/D: the angler swings the rod to that side and leads the fish that way; heavier fish move less.
-  // Strain only builds while you crank into a run (scaled by weight below) and eases whenever you don't.
-  let dT = 0;                                                  // tension change, % per second
-  const pull = 0.09 / Math.max(1, F.lb / 2.5);
-  if (rx) F.x += rx * pull * (F.run ? 0.5 : 1);
-  if (F.run) {
-    const against = rx === -F.dir;
-    if (against) F.runT--;                                     // leading it the other way ends the run sooner
-    dT += reeling ? 22 : -20;
-    const k2 = (against ? 0.5 : 1) * style(F.sp).speed * F.tired;     // tired fish run slower
-    F.d += 0.1 * k2; F.x += F.dir * 0.05 * k2;                 // runs take line slowly, mostly straight out (original)
-  } else {
-    dT += reeling ? -8 : -25;                                    // cranking a fish that isn't running doesn't strain the line
-    if (ry > 0) dT += 3; else if (ry < 0) dT -= 4;
-    F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.04;           // wanders
-    if (reeling) { F.d -= 0.07; F.x *= 0.997; }   // ~4 ft/s while cranking: fights take a while, as in the original
-  }
-  if (dT > 0) dT *= Math.max(0.1, Math.min(1.1, (F.lb - 1) / 7));    // small fish barely strain the line; 8 lb+ at full
-  S.tension = Math.max(reeling ? 0 : -20, S.tension + dT / 60);   // reeling keeps the line tight (no slack)
+  // movement: a run takes line, mostly straight out; otherwise reeling brings it in (~4 ft/s)
+  if (F.run) { F.d += 0.1 * F.tired; F.x += F.dir * 0.05 * F.tired; }
+  else { F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.04; if (reeling) { F.d -= 0.07; F.x *= 0.997; } }
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
-  // Line check (ROM style): while you crank and the fish is pulling (a run), a counter runs; every 48 frames
-  // (0.8 s) it rolls — the line holds ~78% of the time for an 8 lb fish, almost always for small ones.
-  // A failed check either snaps the line (lure lost; likelier the heavier the fish) or the fish shakes free.
-  if (reeling && F.run) {
-    if (++F.strainT >= 48) {
-      F.strainT = 0;
-      if (r() < 0.22 * Math.max(0.05, Math.min(1.1, (F.lb - 1) / 7))) {
-        if (r() < Math.min(0.75, 0.25 + F.lb / 16)) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
-        return reset('IT SHOOK FREE. YOU KEPT THE LURE.');
-      }
-    }
-  } else F.strainT = Math.max(0, (F.strainT || 0) - 2);
-  S.tension = Math.round((F.strainT || 0) / 48 * 100);                 // the LINE bar shows the check coming
-  if (S.tension < 0 && !input.down.A) { if (++F.slackT >= 480) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 8 s without reeling
+  // strain (ROM pull-sum): see shared/fight.js. No line snaps in the last 3 hours (18:00-21:00 local).
+  const out = strainStep(F, reeling, rx, ry, r, state.localHour() >= RULES.closeHour - 3);
+  S.tension = Math.round(F.strainT / STRAIN_FRAMES * 100);         // the LINE bar shows the counter
+  if (out === 'snap') { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
+  if (out === 'escape') return reset('IT GOT AWAY. YOU KEPT THE LURE.');
+  if (!reeling) { if (++F.slackT >= SLACK_FRAMES) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 5 s without reeling
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = surfStart(F, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
   if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
 }
@@ -480,11 +456,11 @@ export const fishingScreen = {
     if (!S.sc) return;
     S.frame++; if (S.msgT > 0) S.msgT--;
     // sound: ambience (+ rain), no motor; reel while reeling, the loaded reel and the drag in a fight
-    loop('amb_wind', 1); loop('amb_rain', [3, 4].includes(state.weather) ? 1 : 0); loop('motor_idle', 0); loop('motor_run', 0);
+    loop('amb_wind', state.weather === 5 ? 1.8 : state.weather === 6 ? 1.4 : 1); loop('amb_rain', [3, 4, 6].includes(state.weather) ? (state.weather === 6 ? 1.3 : 1) : 0); loop('motor_idle', 0); loop('motor_run', 0);
     loop('reel', S.mode === 'retrieve' && (input.down.A || S.fast) ? 1 : 0, S.fast ? 1.8 : 1);
     const fighting = S.mode === 'fight' && S.F;
     loop('reel_load', fighting && input.down.A ? 1 : 0, fighting && S.F.run ? 0.8 : 1);
-    loop('drag', fighting && S.F.run ? 0.9 : 0, fighting ? 0.85 + 0.3 * Math.min(1, style(S.F.sp).speed * S.F.tired) : 1);
+    loop('drag', fighting && S.F.run ? 0.9 : 0, fighting ? 0.85 + 0.3 * Math.min(1, S.F.tired) : 1);
     S.fx.step(); stepObjects(S.sc);
     if (S.frame % 14 === 0) {                               // glints on open water in view
       const px = S.camX + r() * VW, py = S.camY + r() * VU;
@@ -504,8 +480,8 @@ export const fishingScreen = {
     sendPresence('fishing');
     // the Ranger's first-time tips, by what is happening
     ({ aim: () => tip('fish_aim'), casting: () => tip('fish_casting'), nibble: () => tip('fish_nibble'), bite: () => tip('fish_bite'),
-       retrieve: () => { tip('fish_retrieve'); if (S.frame - S.lastPulse > 0 && S.frame % 240 === 0) { tip('fish_work'); tip('fish_fast'); } },
-       fight: () => { tip('fish_fight'); if (S.F && S.F.surf) tip('fish_surface'); } }[S.mode] || (() => {}))();
+       retrieve: () => { tip('fish_retrieve'); if (S.frame - S.lastPulse > 0 && S.frame % 240 === 0) tip('fish_fast'); },
+       fight: () => { tip('fish_fight'); } }[S.mode] || (() => {}))();
     maybeHint();
     if (S.mode !== 'fight' && S.mode !== 'landing' && pause.update()) return;
     const lure = LURES[state.lureIdx];
@@ -550,24 +526,21 @@ export const fishingScreen = {
       const L = S.lure; let step = 0;
       // hold S and double-tap Space: fast reel straight back to the boat (no bites)
       if (input.pressed.A) { if (input.down.down && S.frame - S.lastReelTap < 18 && !S.fast) { S.fast = true; say('FAST REEL', 40); } S.lastReelTap = S.frame; }
-      updateWork();
+      updateRhythm();
       if (S.fast) { step = 0.9; S.idle = 0; if (S.frame % 6 === 0) play('reel'); }
       else {
         if (input.pressed.A || input.pointer?.tap) { pulse(); step += 0.7; S.idle = 0; play('reel'); }
         else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
         if (input.down.A) {
-          step += 0.075; L.depth += (lure.depth - L.depth) * 0.03;
+          step += 0.075;
           if (S.rodX && !L.onLand) { L.x = Math.max(-halfWidth(L.d), Math.min(halfWidth(L.d), L.x + S.rodX * 0.32)); L.vx = S.rodX; }   // A/D drag it sideways
         }
       }
-      if (!input.down.A && !S.fast) {
-        S.idle++;
-        // stop reeling: every lure drifts back up to the surface (RISE, ft/s); topwater never goes under
-        if (!L.onLand) L.depth = Math.max(0, L.depth - riseOf(lure) / 60);
-      }
-      if (lure.depth === 0) L.depth = 0;                           // frog, popper, stick, buzz: always on top
+      if (!input.down.A && !S.fast) S.idle++;
+      if (!L.onLand) L.depth = depthStep(lure, L.depth, input.down.A || S.fast, input.down.up);
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
+      S.lureSpd = step;
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { say('IT DROPPED IN THE WATER.', 60); enterWater(); }
       if (L.d <= 4 || input.pressed.B) reset();
     } else if (S.mode === 'nibble') {
@@ -575,9 +548,8 @@ export const fishingScreen = {
       if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; fishGoes(S.fish); say('IT SPIT IT OUT.', 60); }
       else if (--S.window <= 0) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; say('BITE! HOOK IT (S)', 60); S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
     } else if (S.mode === 'bite') {
-      // ROM: one second to set the hook; letting go of reel in that second = 22% it spits the lure
+      // ROM: one second to set the hook
       if (input.pressed.down || input.pointer?.tap) hookset();
-      else if (input.released.A && r() < 0.22) { fishGoes(S.fish); S.mode = 'retrieve'; say('IT SPIT IT OUT.', 60); }
       else if (--S.window <= 0) { fishGoes(S.fish); S.mode = 'retrieve'; say('TOO LATE. IT LET GO.'); }
     } else if (S.mode === 'fight') updateFight();
     updateFish(); updatePop();
@@ -705,8 +677,6 @@ export const fishingScreen = {
       if (fr < 0) {                                             // clip over: back underwater where it landed
         if (s.clip === 'jump') F.x += reentryPx(s, s.scale || 1) / k(F.d);
         F.surf = null; F.poseT = 0;
-        if (s.clip === 'jump' && s.frames > 10 && !s.okAny) { state.loseLure(LURES[state.lureIdx].id); reset('IT JUMPED AND SNAPPED THE LINE!'); }
-        else if (s.clip === 'head_shake' && s.frames > 10 && !s.okAny && r() < 0.22 * Math.max(0.05, Math.min(1.1, (F.lb - 1) / 7))) reset('IT SHOOK FREE. YOU KEPT THE LURE.');   // shake with the rod wrong: one line check, can only shake free
       } else {
         const p = toScreen(F.x, F.d);
         if (!s.scale) s.scale = Math.max(0.75, Math.min(1.5, Math.round(streakLen(F.lb, persp(F.d)) / profileLen(s.id) * 4) / 4));

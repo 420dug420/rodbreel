@@ -25,15 +25,17 @@ export const buildFor = lb => lb < 3.5 ? 'standard' : lb < 7 ? 'heavy' : 'trophy
 const FORCE_SHADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fishart') === 'shadow';   // ?fishart=shadow compares
 export const uwReady = (spId) => !FORCE_SHADOW && spId === 'largemouth_bass' && !!getImage(`${P}standard/cruise-master`);
 
-// animation state on the fish object: picks cruise, or a turn clip while it is turning hard
+// animation state on the fish object: picks cruise, or a turn clip while it is turning hard. The clip advances by an
+// accumulated phase (frame time × rate), so a change of swim speed never makes the frame jump.
 function frameOf(f, turn, now) {
-  const a = f.uw || (f.uw = { clip: 'cruise', t0: now - Math.random() * 400 });
-  if (a.clip === 'cruise' && Math.abs(turn) > 0.25) { a.clip = turn > 0 ? 'turn_right' : 'turn_left'; a.t0 = now; }
-  const c = CLIP[a.clip], total = c.ms.reduce((s, m) => s + m, 0) * (f.uwRate || 1);
-  let t = now - a.t0;
-  if (!c.loop && t >= total) { a.clip = 'cruise'; a.t0 = now; t = 0; }
-  const cc = CLIP[a.clip]; t = (t / (f.uwRate || 1)) % cc.ms.reduce((s, m) => s + m, 0);
-  for (let i = 0; i < cc.n; i++) { if (t < cc.ms[i]) return [a.clip, i]; t -= cc.ms[i]; }
+  const a = f.uw || (f.uw = { clip: 'cruise', phase: Math.random() * 400, last: now });
+  const dt = Math.min(100, now - a.last); a.last = now;
+  if (a.clip === 'cruise' && Math.abs(turn) > 0.25) { a.clip = turn > 0 ? 'turn_right' : 'turn_left'; a.phase = 0; }
+  a.phase += dt / (f.uwRate || 1);
+  let c = CLIP[a.clip], total = c.ms.reduce((s, m) => s + m, 0);
+  if (!c.loop && a.phase >= total) { a.clip = 'cruise'; a.phase = 0; c = CLIP.cruise; total = c.ms.reduce((s, m) => s + m, 0); }
+  let t = a.phase % total;
+  for (let i = 0; i < c.n; i++) { if (t < c.ms[i]) return [a.clip, i]; t -= c.ms[i]; }
   return [a.clip, 0];
 }
 
@@ -81,9 +83,7 @@ export function drawUwFish(f, lb, x, y, angle, len, depthFt, water, turn = 0, al
   const build = f.build || (f.build = buildFor(lb));
   // tail beats faster the faster it swims (slow lazy fin when hovering); the body sways with the beat
   const sp = Math.hypot(f.vx || 0, f.vd || 0);
-  if (!f.uwFixed) f.uwRate = Math.max(0.45, Math.min(2.2, 0.3 / (sp + 0.08)));
-  f.sway = (f.sway || Math.random() * 6) + 0.16 / (f.uwRate || 1);
-  angle += Math.sin(f.sway) * 0.07;
+  if (!f.uwFixed) f.uwRate = sp < 0.03 ? 2 : sp < 0.08 ? 1.3 : sp < 0.14 ? 0.8 : 0.5;   // 4 tiers: hover / cruise / chase / dart
   const [clip, frame] = frameOf(f, turn, performance.now());
   const step = ((Math.round(angle / (Math.PI * 2 / STEPS)) % STEPS) + STEPS) % STEPS;
   const dk = Math.max(0, Math.min(1, (depthFt || 0) / 10));
