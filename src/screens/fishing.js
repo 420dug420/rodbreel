@@ -20,6 +20,7 @@ import { fxList } from '../fx.js';
 const FADE = [0.3, 0.55, 0.9];
 const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
 import { drawLure, rowFor, LURE_ART } from '../lurewater.js';
+import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
 import { silhouette, streak, streakLen, POSE, tintedFx } from '../shadows.js';
 // B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
 function shadeMul(p) {
@@ -191,7 +192,7 @@ function updateDecoys() {
 
 function hookset() {
   const f = S.fish, e = S.enc;
-  S.F = { ...e, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: 50 + r() * 90, slackT: 0, seed: r() * 9, start: performance.now() };
+  S.F = { ...e, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: 50 + r() * 90, slackT: 0, surfT: 120 + r() * 120, surf: null, seed: r() * 9, start: performance.now() };
   S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0; say('FISH ON!', 60);
 }
 
@@ -203,11 +204,15 @@ function updateFight() {
   else if (--F.nextRun <= 0) {
     if (F.st > F.max / 4) {                                   // runs only while it has strength left
       F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
-      if (r() < 0.25) F.jump = 40;
+      if (r() < 0.3) F.surf = startSurface(SPECIES[F.sp].id, 'jump', F.dir);            // some runs open with a jump
       say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
     } else F.nextRun = 120;
   }
-  if (F.jump) F.jump--;
+  // between runs: now and then a roll, tail slap or a burst of head shakes at the surface; head shakes at the boat
+  if (!F.surf && !F.run && --F.surfT <= 0) {
+    F.surfT = 180 + r() * 240;
+    if (r() < 0.45) { const c = ['surface_roll', 'tail_slap', 'head_shake'][Math.floor(r() * 3)]; F.surf = startSurface(SPECIES[F.sp].id, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
+  }
   let dT = 0;                                                  // tension change, % per second
   if (F.run) {
     const against = rx === -F.dir, withIt = rx === F.dir, turning = against && ry > 0;
@@ -228,7 +233,7 @@ function updateFight() {
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
   if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
   if (S.tension < 0) { if (++F.slackT >= 300) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;
-  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
+  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = startSurface(SPECIES[F.sp].id, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
   if (F.d <= 6) { S.mode = 'landing'; land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
 }
 
@@ -283,7 +288,6 @@ export const fishingScreen = {
     if (S.mode === 'retrieve' && S.lure && S.frame % 10 === 0) pokeAt(S.lure.x, S.lure.d, 1.5);
     if (S.fish && S.fish.att > 0 && S.frame % 12 === 0) pokeAt(S.fish.x, S.fish.d, 1);
     if (S.mode === 'fight' && S.F && S.F.run && S.frame % 8 === 0) { S.fx.add('trail', S.F.x, S.F.d); pokeAt(S.F.x, S.F.d, 3); }
-    if (S.mode === 'fight' && S.F && S.F.jump === 39) ripple(S.F.x, S.F.d, 1.6, 2);
     sendPresence('fishing');
     if (S.mode !== 'fight' && S.mode !== 'landing' && pause.update()) return;
     const lure = LURES[state.lureIdx];
@@ -390,7 +394,7 @@ export const fishingScreen = {
     if (S.mode === 'fight' && S.F) {
       const F = S.F, p = toScreen(F.x, F.d), s = persp(F.d);
       if (p.vis) {
-        if (F.jump && F.jump > 20) art('fx/jump', p.x - 24, p.y - 22, null);
+        if (F.surf) { /* at the surface: drawn above the pads, after the scene objects */ }
         else if (ROMSHADOW) {
           const sil = silhouette(F.sp, F.lb, F.run ? Math.atan2(F.dir * k(F.d), 1) : Math.atan2(-F.x, -F.d), s);
           ctx.drawImage(sil, Math.round(p.x - sil.width / 2), Math.round(p.y - sil.height / 2));
@@ -407,7 +411,8 @@ export const fishingScreen = {
           ctx.save(); ctx.globalAlpha = FADE[2] * shadeMul(p); ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore();
         }
         // bubble puff at the head (where the hook is) — the only sign of the connection, no line drawn
-        if (getImage('fx/bubbles')) { const b = tintedFx(getImage('fx/bubbles')), fr = (S.frame >> 3) & 3; ctx.drawImage(b, fr * 128 + 48, 48, 32, 32, Math.round(p.x - 16), Math.round(p.y - 16), 32, 32); }
+        if (F.surf) { /* splash carries it */ }
+        else if (getImage('fx/bubbles')) { const b = tintedFx(getImage('fx/bubbles')), fr = (S.frame >> 3) & 3; ctx.drawImage(b, fr * 128 + 48, 48, 32, 32, Math.round(p.x - 16), Math.round(p.y - 16), 32, 32); }
         else { ctx.fillStyle = '#a8f0f0'; for (let i = 0; i < 5; i++) if (r() < 0.6) ctx.fillRect(Math.round(p.x + (r() - 0.5) * 7), Math.round(p.y + (r() - 0.5) * 6), 1, 1); }
       }
     }
@@ -435,6 +440,18 @@ export const fishingScreen = {
     };
     if (sunk) drawLureNow();
     drawObjects(S.sc, S.camX, S.camY, 0, U, S.frame, wind, W, 'over');
+    // fish breaking the surface: above water and pads, under overhanging cover (fg)
+    if (S.mode === 'fight' && S.F && S.F.surf) {
+      const F = S.F, s = F.surf, fr = surfaceFrame(s, s.until);
+      if (fr < 0) {                                             // clip over: back underwater where it landed
+        if (s.clip === 'jump') F.x += reentryPx(s, s.scale || 1) / k(F.d);
+        F.surf = null; F.poseT = 0;
+      } else {
+        const p = toScreen(F.x, F.d);
+        if (!s.scale) s.scale = Math.max(0.75, Math.min(1.5, Math.round(streakLen(F.lb, persp(F.d)) / profileLen(s.id) * 4) / 4));
+        if (p.vis) drawSurface(s, fr, p.x, p.y, s.scale, waterAt(p.x, p.y), S.sc.depthAt ? S.sc.depthAt(p.x + S.camX, p.y + S.camY) : 1);
+      }
+    }
     if (lureNow && !sunk) drawLureNow();
     // foreground overlay (branches, near reeds) sits in front of lure / fish
     if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, U); drawFg(S.sc, baseX(), b + U, U, PANEL); }

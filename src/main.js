@@ -27,6 +27,7 @@ const ART = [
   ...['bass', 'long', 'deep', 'cat'].map(n => `shadows/${n}`), ...SPECIES.map(x => `shadows/species/${x.id === 'channel_catfish' ? 'catfish' : x.id}`), ...['strike', 'bubbles', 'ring', 'trail'].map(n => `fx/${n}`),
 ...['copper_spinner', 'blue_minnow', 'violet_jig', 'frog_prop', 'green_stickbait', 'amber_crankbait', 'ribbon_worm', 'willow_spinnerbait', 'popper', 'rattle_bait', 'lipless', 'inline_spinner', 'grub', 'buzzbait', 'crawdad', 'tube'].flatMap(n => [`lurewater/${n}`, `lurewater/shadow_${n}`]),
   ...['entry', 'idle', 'wake', 'bubbles'].map(n => `fx/lure_${n}`),
+  ...['black_crappie', 'bluegill', 'catfish', 'largemouth_bass', 'northern_pike', 'rock_bass', 'smallmouth_bass', 'spotted_bass', 'walleye', 'yellow_perch'].flatMap(n => ['body', 'shadow', 'splash'].map(p => `surface/${n}/${p}`)),
   'boat/top', 'boat/top_run', 'boat/top_2x', 'fx/jump', '_ref/rom_fish_0', '_ref/rom_fish_1', ...['landing', 'ripple', 'wake', 'rain', 'glint', 'bass', 'crankbait'].map(n => `fx/${n}`), ...['landing', 'ripple', 'wake', 'rain', 'glint', 'bass', 'crankbait'].map(n => `fx/${n}`),
   ...LURES.map(l => `lures/${l.id}`), ...LURES.map(l => `lures/${l.id}_s`),
   ...SPECIES.map(s => `fish/${s.id}`), ...SPECIES.map(s => `fish/${s.id}_swim`),
