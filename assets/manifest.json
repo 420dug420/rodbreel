@@ -811,6 +811,7 @@
  "startup/cursor",
  "startup/marina",
  "startup/menu-overlay",
+ "startup/menu-title",
  "surface/black_crappie/body",
  "surface/black_crappie/shadow",
  "surface/black_crappie/splash",

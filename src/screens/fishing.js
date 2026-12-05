@@ -2,7 +2,7 @@
 // The angler stands in a bottom panel. When the lure leaves the panel, a black line splits the screen and the
 // upper view scrolls up the scene to follow the lure (then the fish). Cast distance = cast power.
 // Fish logic (ROM-derived): interest sum → attitude ladder (60/90) → strike roll → 1 s hookset → stamina-limited runs.
-import { ctx, text, box, input, go, art, getImage, hasArt } from '../engine.js';
+import { ctx, text, ctext, box, input, go, art, getImage, hasArt, panel, title, UI } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, SPOTS } from '../shared/tackle.js';
@@ -14,7 +14,7 @@ import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/popul
 import { activity } from '../shared/bite.js';
 import { rng } from '../shared/rules.js';
 import { drawRear, poseAt, clipLength, eventTime } from '../players.js';
-import { topHud, meter, skyOverlay } from './hud.js';
+import { topHud, meter, skyOverlay, chip } from './hud.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { loadScene, drawRows, drawObjects, drawFg, poke, stepObjects, shadeAt } from '../scene.js';
@@ -348,7 +348,7 @@ function tensionMeter(ft) {
   ctx.fillStyle = slack ? '#4080c0' : `rgb(${Math.round(64 + 191 * c)},${Math.round(224 * (1 - c))},${Math.round(48 * (1 - c))})`;
   ctx.fillRect(x + 2, y + h - 1 - f, 6, f);
   const n = Math.max(0, Math.min(1, ft / maxCast())); ctx.fillStyle = '#fff'; ctx.fillRect(x - 4, Math.round(y + h - 1 - n * (h - 2)), 4, 2);
-  text('LINE', x - 8, y - 10, '#fff');
+  text('LINE', x - 8, y - 12, UI.cream);
   if (slack) text('SLACK', x - 12, y + h + 3, (S.frame & 16) ? '#80c0ff' : '#fff');
 }
 
@@ -560,10 +560,10 @@ export const fishingScreen = {
       const ax = W / 2 + Math.sin(S.aim) * 80, ay = U - 10 - Math.cos(S.aim) * 50;
       ctx.strokeStyle = '#f0d060'; ctx.beginPath(); ctx.moveTo(W / 2, U + 6); ctx.lineTo(ax, ay); ctx.stroke();
       ctx.fillStyle = '#f0d060'; ctx.fillRect(ax - 2, ay - 2, 5, 5);
-      box(8, U + 8, 18, 70, '#000', '#a0a8b0');
+      panel(5, U + 5, 24, 76); ctx.fillStyle = '#081012'; ctx.fillRect(10, U + 10, 14, 66);
       ctx.fillStyle = S.power > 0.85 ? '#ff4040' : '#40e060'; ctx.fillRect(11, U + 75 - S.power * 64, 12, S.power * 64);
       if (S.notch != null) { ctx.fillStyle = '#ff2020'; ctx.fillRect(8, Math.round(U + 75 - S.notch * 64), 18, 2); }   // let go here for the X
-      text('PWR', 6, U - 4, '#fff');
+      chip('PWR', 3, U - 14);
     }
     if (S.mode === 'aim' && S.mark) {                          // the X
       const p = toScreen(S.mark.x, S.mark.d);
@@ -577,18 +577,18 @@ export const fishingScreen = {
     const L = S.lure, ft = S.mode === 'fight' && S.F ? Math.hypot(S.F.x, S.F.d) : L ? Math.hypot(L.x, L.d) : 0;
     if (S.mode !== 'aim') {
       box(2, H - 46, 70, 44, '#102060', '#4090e0');
-      text('LINE', 8, H - 42); text(`${ft.toFixed(1)}FT`, 8, H - 32, '#f0d060');
-      text('DEPTH', 8, H - 24); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 8, H - 14, '#f0d060');
+      text('LINE', 9, H - 41, UI.dim); text(`${ft.toFixed(1)}FT`, 9, H - 31, UI.hi);
+      text('DEPTH', 9, H - 24, UI.dim); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 9, H - 15, UI.hi);
     }
     box(W - 74, H - 46, 72, 44);
     art(`lures/${LURES[state.lureIdx].id}`, W - 68, H - 42, (x, y) => { ctx.fillStyle = state.color ? '#c0a060' : '#f04040'; ctx.fillRect(x + 14, y + 8, 32, 10); });
-    text(LURES[state.lureIdx].name.slice(0, 11), W - 71, H - 14);
-    { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 20, H - 42, n ? '#f0d060' : '#ff4040'); }
+    ctext(LURES[state.lureIdx].name.slice(0, 11), W - 38, H - 17, UI.cream);
+    { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 22, H - 41, n ? UI.hi : '#ff4040'); }
     if (['retrieve', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
     const hint = S.marking ? 'WASD MOVE THE X  Q DONE  HOLD SPACE' : { aim: 'A/D AIM  Q MARK  HOLD SPACE TO CAST', retrieve: 'SPACE REEL  TAP TO TWITCH', fight: 'S UP  W DOWN  A/D VS THE RUN  SPACE REEL' }[S.mode];
-    if (hint && !pause.open) text(hint, W / 2 - hint.length * 3, 22, '#fff');
-    if (S.mode === 'bite') text('STRIKE! HOLD S!', W / 2 - 45, 60, (S.frame & 8) ? '#ff4040' : '#fff');
-    if (S.msgT > 0 && S.msg) text(S.msg, W / 2 - S.msg.length * 3, 40, '#f0d060');
+    if (hint && !pause.open) chip(hint, W / 2, 22, UI.cream, 'c');
+    if (S.mode === 'bite') title('STRIKE! HOLD S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
+    if (S.msgT > 0 && S.msg) chip(S.msg, W / 2, 40, UI.hi, 'c');
     pause.draw();
   },
 };

@@ -5,7 +5,7 @@ import { discordIdentity } from './discord.js';
 import { pendingWeighIn, myCatches } from './net/net.js';
 import { createScreen } from './screens/create.js';
 import { recordsScreen } from './screens/records.js';
-import { titleScreen, optionsScreen, creditsScreen } from './screens/title.js';
+import { titleScreen } from './screens/title.js';
 import { bootScreen } from './screens/boot.js';
 import { navTestScreen } from './screens/navtest.js';
 import { lake } from './lakemap.js';
@@ -17,7 +17,7 @@ import { SPECIES } from './shared/rules.js';
 import { LAKES, spotById } from './shared/lakes.js';
 import { loadPlayers, defaultLook } from './players.js';
 
-window.screens = { boot: bootScreen, options: optionsScreen, credits: creditsScreen, records: recordsScreen, title: titleScreen, navtest: navTestScreen, create: createScreen, lake: lakeScreen, fishing: fishingScreen, caught: caughtScreen, tackle: tackleScreen, livewell: livewellScreen, weighin: weighinScreen };
+window.screens = { boot: bootScreen, records: recordsScreen, title: titleScreen, navtest: navTestScreen, create: createScreen, lake: lakeScreen, fishing: fishingScreen, caught: caughtScreen, tackle: tackleScreen, livewell: livewellScreen, weighin: weighinScreen };
 
 // Every art file the game will try to load. Missing files fall back to placeholders. See ASSETS.md.
 window.__tid = () => state.tid;

@@ -1,5 +1,5 @@
 // Overhead lake: drive the boat on the hand-off map, see other anglers, read the spot, open the menu, cast.
-import { ctx, text, box, input, go, art, getImage } from '../engine.js';
+import { ctx, text, box, input, go, art, getImage, panel, UI } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { lake, loadLake, boatOk, fishOk } from '../lakemap.js';
@@ -35,12 +35,12 @@ const BOTTOM = [6, 14, 26];
 let sonarCache = null;
 function sonar(spot, b) {
   const x = W - 74, y = H - 66, w = 72, h = 64;
-  box(x, y, w, h, '#101418', '#a0a8b0');
+  panel(x, y, w, h);
   const cx = Math.floor(b.x / 16), cy = Math.floor(b.y / 16);
   const r = rng(hashStr(spot.id + cx + ',' + cy));
   const depth = Math.min(30, BOTTOM[SPOTS[spotType(spot)].layer] * (0.8 + r() * 0.4));
   const px = d => y + 4 + (d / 30) * (h - 8);
-  ctx.fillStyle = '#b8c060'; ctx.fillRect(x + 4, y + 4, w - 26, px(depth) - (y + 4));
+  ctx.fillStyle = '#b8c060'; ctx.fillRect(x + 4, y + 4, w - 26, px(depth) - (y + 4));   // inside the panel frame
   ctx.fillStyle = '#3a1858'; ctx.fillRect(x + 4, px(depth), w - 26, y + h - 4 - px(depth));
   // fish marks: the day's real fish at this spot (daily seed), one mark each, the bigger the wider
   if (!sonarCache || sonarCache.id !== spot.id || performance.now() - sonarCache.t > 2000) sonarCache = { id: spot.id, t: performance.now(), fish: spotFishNow(state.tid, state.lakeId, spot) };
@@ -117,9 +117,9 @@ export const lakeScreen = {
     skyOverlay(W, H, state.weather, state.boat.x - cam.x, state.boat.y - cam.y);
     topHud(this.temp());
     drawFeed(6, 34, W - 90, H - 110);
-    art(`ui/weather_${state.weather}`, 4, 16, (x, y) => { ctx.fillStyle = state.weather < 2 ? '#f06020' : '#a0a8b0'; ctx.beginPath(); ctx.arc(x + 10, y + 10, 8, 0, Math.PI * 2); ctx.fill(); });
+    art(`ui/weather_${state.weather}`, 4, 22, (x, y) => { ctx.fillStyle = state.weather < 2 ? '#f06020' : '#a0a8b0'; ctx.beginPath(); ctx.arc(x + 10, y + 10, 8, 0, Math.PI * 2); ctx.fill(); });
     const mins = state.minutesToClose();
-    const wi = `WEIGH-IN ${Math.floor(mins / 60)}H${String(mins % 60).padStart(2, '0')}`; text(wi, W / 2 - wi.length * 3, 4, '#f0d060');
+    void mins;
     // spot card: the spot's own cover art, cut from the lake map
     const s = this.spot();
     sonar(s, b);
@@ -127,7 +127,7 @@ export const lakeScreen = {
       box(2, H - 66, 72, 64, '#d0e8f8', '#4090e0');
       if (s.cover) { const [cx, cy, cw, ch] = s.cover, k = Math.min(64 / cw, 44 / ch); ctx.drawImage(lake.img, cx, cy, cw, ch, 6 + (64 - cw * k) / 2, H - 62 + (44 - ch * k) / 2, cw * k, ch * k); }
       else { ctx.drawImage(lake.img, Math.round(b.x - 40), Math.round(b.y - 28), 80, 56, 6, H - 62, 64, 44); }
-      text(s.name.slice(0, 11), 5, H - 16, '#102060');
+      text(s.name.slice(0, 11), 7, H - 19, UI.cream);
     }
     if (msgT > 0 && msg && !pause.open) speech(msg, 78, H - 54, W - 160);
     pause.draw();

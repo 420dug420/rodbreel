@@ -7,11 +7,12 @@ import { SPECIES, RULES, scoreLb, isBass } from '../shared/rules.js';
 import { myCatches, leaderboard, ackWeighIn, release } from '../net/net.js';
 import { recordCatch } from '../records.js';
 import { drawFront } from '../players.js';
+import { menuBg } from '../ui.js';
 import { lake } from '../lakemap.js';
 import { variantFor, hasArtFor, weighReady, drawCatchScene, drawWeighScene } from '../weighart.js';
 
 const W = CONFIG.W, H = CONFIG.H;
-const bg = () => { if (!art('ui/bg', 0, 0, null)) { ctx.fillStyle = '#2a2430'; ctx.fillRect(0, 0, W, H); } };
+const bg = () => { if (!art('ui/bg', 0, 0, null)) menuBg(); };
 const title = t => header(t, W / 2, 4, '#f0d060', 20);
 
 // ---------------- caught ----------------
@@ -44,7 +45,7 @@ export const caughtScreen = {
   draw() {
     const sp = SPECIES[C.c.sp], b = state.boat;
     if (hasArtFor(sp.id) && weighReady()) {                        // trophy portrait art (largemouth)
-      ctx.fillStyle = '#0a1420'; ctx.fillRect(0, 0, W, H);
+      menuBg('stage');
       drawCatchScene(C.variant, 32, 0, state.profile.look, drawFront);
       text(`${sp.name}  ${C.c.lb.toFixed(1)} LBS${C.variant.startsWith('rare') ? '  RARE ' + C.variant.slice(5).toUpperCase() : ''}`, 36, 244, '#f0d060');
       if (C.news && C.news.length) text(C.news[0], 36, 258, '#fff');
@@ -160,7 +161,7 @@ export const weighinScreen = {
   draw() {
     if (WI.phase === 'scale') {
       const top = WI.rows[0], k = Math.min(1, WI.t / 90);
-      ctx.fillStyle = '#0a1420'; ctx.fillRect(0, 0, W, H);
+      menuBg('stage');
       drawWeighScene(WI.variant, top.big * k * k * (3 - 2 * k), WI.t, 32, 0);
       text(`WINNER: ${top.name}`, 36, 244, '#f0d060');
       text(`${top.total.toFixed(1)} LBS, ${top.fish} BASS. BIGGEST ${top.big.toFixed(1)} LB`, 36, 258, '#fff');

@@ -1,4 +1,5 @@
-import { ctx, text, box, wrap, art } from '../engine.js';
+import { ctx, text, box, wrap, art, panel, textWidth, UI } from '../engine.js';
+import { state } from '../state.js';
 import { CONFIG } from '../config.js';
 import { localParts } from '../shared/rules.js';
 
@@ -33,9 +34,19 @@ export function skyOverlay(w, h, weather, cx = null, cy = null) {
   }
 }
 
+// Small framed label. align: 'l' (x = left edge), 'c' (x = centre), 'r' (x = right edge). Returns its width.
+export function chip(str, x, y, color = UI.cream, align = 'l') {
+  const w = Math.ceil(textWidth(str)) + 12, h = 18;
+  const left = align === 'c' ? Math.round(x - w / 2) : align === 'r' ? x - w : x;
+  panel(left, y, w, h); text(str, left + 6, y + 5, color);
+  return w;
+}
+// Top bar: water temp (left), weigh-in countdown (centre), clock (right)
 export function topHud(tempF) {
-  text(`${tempF.toFixed(1)}F`, 4, 4, '#e0f0ff');
-  const c = clock(); text(c, CONFIG.W - c.length * 6 - 4, 4, '#e0f0ff');
+  chip(`WATER ${tempF.toFixed(1)}F`, 3, 3, UI.cream);
+  const mins = state.minutesToClose();
+  chip(`WEIGH-IN ${Math.floor(mins / 60)}H${String(mins % 60).padStart(2, '0')}`, CONFIG.W / 2, 3, UI.hi, 'c');
+  chip(clock(), CONFIG.W - 3, 3, UI.cream, 'r');
 }
 // Guide speech box (bottom). Portrait: assets/ui/guide.png (32x32) or placeholder.
 export function speech(msg, x = 40, y = CONFIG.H - 52, w = CONFIG.W - 44) {
@@ -44,8 +55,7 @@ export function speech(msg, x = 40, y = CONFIG.H - 52, w = CONFIG.W - 44) {
   wrap(msg, Math.floor((w - 48) / 6)).slice(0, 4).forEach((l, i) => text(l, x + 42, y + 6 + i * 10));
 }
 export function meter(x, y, h, v, label1, label2, color = '#e03030') {
-  ctx.fillStyle = '#000'; ctx.fillRect(x, y, 10, h);
-  ctx.fillStyle = '#4090e0'; ctx.fillRect(x - 1, y - 1, 12, 1); ctx.fillRect(x - 1, y + h, 12, 1);
+  panel(x - 3, y - 3, 16, h + 6); ctx.fillStyle = '#081012'; ctx.fillRect(x, y, 10, h);
   const f = Math.max(0, Math.min(1, v)) * (h - 2);
   ctx.fillStyle = color; ctx.fillRect(x + 2, y + h - 1 - f, 6, f);
   if (label1) text(label1, x - 6, y - 10, '#fff');

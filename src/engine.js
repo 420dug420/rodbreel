@@ -82,11 +82,16 @@ export async function loadFonts() {
     try { const f = new FontFace(fam, `url(${url})`); await f.load(); document.fonts.add(f); } catch (e) { console.warn('font', fam, e); }
   }));
 }
-export function text(str, x, y, color = '#fff', size = 8) {
-  str = String(str).toUpperCase();
-  ctx.fillStyle = color; ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-  ctx.fillText(str, x, y);
+// Body text with a 1px drop shadow so it reads over art. White defaults to the menu cream.
+export function text(str, x, y, color = '#fff', size = 8, shadow = true) {
+  str = String(str).toUpperCase(); x = Math.round(x); y = Math.round(y);
+  if (color === '#fff' || color === '#ffffff') color = UI.cream;
+  ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  if (shadow) { ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillText(str, x + 1, y + 1); }
+  ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
+// Centred body text
+export function ctext(str, cx, y, color = '#fff', size = 8) { text(str, cx - textWidth(str, size) / 2, y, color, size); }
 export const textWidth = (str, size = 8) => { ctx.font = `${Math.round(size * BODY_SCALE)}px ${BODY}`; return ctx.measureText(String(str).toUpperCase()).width; };
 // title(str, centreX, y): large header in Rio Grande, centred on centreX, with a dark drop shadow
 export function title(str, cx, y, color = '#f0d060', size = 20, striped = false) {
@@ -95,7 +100,19 @@ export function title(str, cx, y, color = '#f0d060', size = 20, striped = false)
   ctx.fillStyle = color; ctx.fillText(String(str), cx, y);
   ctx.textAlign = 'left';
 }
+// Panels share the main-menu look: dark frame, gold inner line, deep green fill.
+// Old blue-bordered calls get the panel look; boxes given other colours keep them.
+export const UI = { frame: '#271b18', gold: '#bb8549', fill: 'rgba(20,39,43,0.94)', rule: '#3c5a52', cream: '#efe3c2', dim: '#9fb0a4', hi: '#f0d060' };
+export function panel(x, y, w, h, fill = UI.fill) {
+  x = Math.round(x); y = Math.round(y);
+  ctx.fillStyle = UI.frame; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = UI.gold; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  ctx.fillStyle = UI.frame; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+  ctx.fillStyle = fill; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+}
+export function rule(x, y, w) { ctx.fillStyle = UI.rule; ctx.fillRect(Math.round(x), Math.round(y), w, 1); }
 export function box(x, y, w, h, fill = '#102060', border = '#4090e0') {
+  if (border === '#4090e0') return panel(x, y, w, h);
   ctx.fillStyle = border; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = fill; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
 }
