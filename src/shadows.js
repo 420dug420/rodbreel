@@ -111,26 +111,46 @@ export function streak(pose, side, angle, len, tone = 'hooked', sp = null, water
 const BODY = { largemouth_bass: 'bass', smallmouth_bass: 'bass', spotted_bass: 'bass', rock_bass: 'bass', yellow_perch: 'bass',
   northern_pike: 'long', walleye: 'long', black_crappie: 'deep', bluegill: 'deep', channel_catfish: 'cat' };
 const TINT = [0xC8, 0xF0, 0xBE];
+// Built with plain math from the sheet's pixels (read once per sheet): no canvas-to-canvas copies of the sheet per
+// pose, which stalls Chrome's GPU canvas. Shapes are cached apart from colour, so a fish moving over new water
+// only re-tints a cached shape.
+const sheetPx = new Map(), geo = new Map(), tinted = new Map();
+function pixels(img) {
+  let p = sheetPx.get(img); if (p) return p;
+  const c = canvas(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  p = { w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data }; sheetPx.set(img, p); return p;
+}
+function shape(sheet, pose, side, step, len) {
+  const key = `${sheet.src}|${pose}|${side}|${step}|${len}`; let s = geo.get(key); if (s) return s;
+  const P = pixels(sheet), k = len / 120, S = Math.ceil(256 * k) + 2, out = new Uint8Array(S * S);
+  const a = step * Math.PI * 2 / STEPS, ca = Math.cos(a), sa = Math.sin(a), half = S / 2, fx0 = pose * 256;
+  for (let oy = 0; oy < S; oy++) for (let ox = 0; ox < S; ox++) {
+    let hit = 0, core = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {          // 2×2 supersample, then threshold → hard edge
+      const dx = ox + 0.25 + i * 0.5 - half, dy = oy + 0.25 + j * 0.5 - half;
+      const rx = (dx * ca + dy * sa) / k, ry = (-dx * sa + dy * ca) / k;   // undo rotation, then scale
+      const sx = Math.floor(128 + rx * side), sy = Math.floor(128 + ry);  // undo mirror; frame centre = head
+      if (sx < 0 || sy < 0 || sx > 255 || sy > 255) continue;
+      const o = (sy * P.w + fx0 + sx) * 4; if (P.d[o + 3] < 128) continue;
+      hit++; if (P.d[o] >= 212) core++;
+    }
+    if (hit >= 2) out[oy * S + ox] = core * 2 >= hit ? 2 : 1;
+  }
+  s = { S, m: out }; if (geo.size > 1500) geo.clear(); geo.set(key, s); return s;
+}
 export function maskStreak(sp, pose, side, angle, len, water) {
   const id = SPECIES[sp].id;   // v2: one sheet per species (catfish file is named 'catfish'), group sheet as fallback
   const sheet = getImage(`shadows/species/${id === 'channel_catfish' ? 'catfish' : id}`) || getImage(`shadows/${BODY[id] || 'bass'}`); if (!sheet) return null;
   const step = ((Math.round(angle / (Math.PI * 2 / STEPS)) % STEPS) + STEPS) % STEPS;
-  len = Math.max(10, Math.round(len)); side = side < 0 ? -1 : 1;
-  const w = water.map(v => v & 0xF8), key = `mask|${sheet.src}|${pose}|${side}|${step}|${len}|${w}`;
-  if (cache.has(key)) return cache.get(key);
-  const k = len / 120, S = Math.ceil(256 * k) + 2, c = canvas(S, S), g = c.getContext('2d', { willReadFrequently: true });
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  g.translate(S / 2, S / 2); g.rotate(step * Math.PI * 2 / STEPS); g.scale(side * k, k);
-  g.drawImage(sheet, pose * 256, 0, 256, 256, -128, -128, 256, 256);
-  const d = g.getImageData(0, 0, S, S), px = d.data;
-  for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] < 128) { px[i + 3] = 0; continue; }
-    const f = 0.65 * (px[i] >= 212 ? 1 : 170 / 255);
-    for (let j = 0; j < 3; j++) px[i + j] = Math.round(w[j] + (TINT[j] - w[j]) * f);
-    px[i + 3] = 255;
-  }
-  g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(d, 0, 0);
-  const out = { c, hx: S / 2, hy: S / 2 }; cache.set(key, out); return out;
+  len = Math.max(12, Math.round(len / 2) * 2); side = side < 0 ? -1 : 1;
+  const w = water.map(v => v & 0xF0), key = `${sheet.src}|${pose}|${side}|${step}|${len}|${w}`;
+  let t = tinted.get(key); if (t) return t;
+  const { S, m } = shape(sheet, pose, side, step, len);
+  const body = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.65 * 170 / 255)), core = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.65));
+  const img = new ImageData(S, S), px = img.data;
+  for (let i = 0; i < m.length; i++) if (m[i]) { const c = m[i] === 2 ? core : body, o = i * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255; }
+  const c = canvas(S, S); c.getContext('2d').putImageData(img, 0, 0);
+  t = { c, hx: S / 2, hy: S / 2 }; if (tinted.size > 800) tinted.clear(); tinted.set(key, t); return t;
 }
 
 // effect strips drawn as greyscale masks → white (255) / pale cyan (170), cached per image
@@ -140,5 +160,6 @@ export function tintedFx(img) {
   const c = canvas(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
   for (let i = 0; i < px.length; i += 4) if (px[i + 3]) { const core = px[i] >= 212; px[i] = core ? 255 : 0xA8; px[i + 1] = core ? 255 : 0xF0; px[i + 2] = core ? 255 : 0xF0; }
-  g.putImageData(d, 0, 0); fxTinted.set(img, c); return c;
+  const out = canvas(img.width, img.height); out.getContext('2d').putImageData(d, 0, 0);   // plain canvas: GPU-friendly to draw every frame
+  fxTinted.set(img, out); return out;
 }

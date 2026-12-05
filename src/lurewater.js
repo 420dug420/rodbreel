@@ -26,7 +26,8 @@ function cell(img, row, col, mix, water, shadow) {
     const d = g.getImageData(0, 0, 48, 48), px = d.data;
     for (let i = 0; i < px.length; i += 4) if (px[i + 3]) for (let j = 0; j < 3; j++)
       px[i + j] = shadow ? Math.round(w[j] * 0.55) : Math.round(px[i + j] + (w[j] - px[i + j]) * mix);
-    g.putImageData(d, 0, 0);
+    const out = document.createElement('canvas'); out.width = 48; out.height = 48; out.getContext('2d').putImageData(d, 0, 0);
+    if (cache.size > 600) cache.clear(); cache.set(key, out); return out;   // plain canvas: GPU-friendly to draw every frame
   }
   if (cache.size > 600) cache.clear();
   cache.set(key, c); return c;
