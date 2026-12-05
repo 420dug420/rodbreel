@@ -376,7 +376,7 @@ function spookAt(L) { for (const f of S.pop || []) if (Math.hypot(f.x - L.x, f.d
 function hookset() {
   const f = S.fish, e = S.enc;
   const F = S.F = { ...e, pop: f.slot != null ? f : null, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: RUN.firstMin + r() * RUN.firstRand, slackT: 0, strainT: 0, surfT: 120 + r() * 120, surf: null, tired: 1, seed: r() * 9, start: performance.now() };
-  S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0; say('FISH ON!', 60);
+  S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0;
   if (!F.fishId && S.claim) S.claim.then(h => { if (S.F !== F) return; if (h) F.fishId = h.fishId; else reset('SOMEONE ELSE ALREADY CAUGHT THAT ONE.'); });
   if (F.lb >= 3.5 && r() < 0.5) F.surf = surfStart(F, 'jump', r() < 0.5 ? -1 : 1);   // ROM: 50% special action at the hookset
 }
@@ -386,13 +386,11 @@ function hookset() {
 function updateFight() {
   const F = S.F, reeling = input.down.A, rx = S.rodX, ry = S.rodY;
   F.tired = 0.45 + 0.55 * Math.max(0, F.st) / F.max;             // 1 fresh → 0.45 spent
-  if (F.surf && (F.surf.clip === 'jump' || F.surf.clip === 'head_shake') && !S.msgT) say(F.surf.clip === 'jump' ? 'IT JUMPED!' : 'HEAD SHAKE!', 30);
   // runs (ROM): cost stamina, only while it has more than a quarter left
   if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = RUN.gapMin + r() * RUN.gapRand; } }
   else if (--F.nextRun <= 0) {
     if (startRun(F, r)) {
       if (F.lb >= 3.5 && r() < SURF.jump) F.surf = surfStart(F, 'jump', F.dir);     // medium and big fish jump; small ones don't
-      say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
     } else F.nextRun = 120;
   }
   // between runs: now and then a roll, tail slap or a burst of head shakes at the surface (looks only)
@@ -411,7 +409,7 @@ function updateFight() {
   if (out === 'snap') { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
   if (out === 'escape') return reset('IT GOT AWAY. YOU KEPT THE LURE.');
   if (!reeling) { if (++F.slackT >= SLACK_FRAMES) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 5 s without reeling
-  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = surfStart(F, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
+  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = surfStart(F, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } return; }
   if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
 }
 
@@ -696,9 +694,12 @@ export const fishingScreen = {
     // no fishing line drawn (as in the original): rod + tension meter carry the fight
     // aim + power
     if (S.mode === 'aim' && !snapping) {
-      const ax = W / 2 + Math.sin(S.aim) * 80, ay = U - 10 - Math.cos(S.aim) * 50;
-      ctx.strokeStyle = '#f0d060'; ctx.beginPath(); ctx.moveTo(W / 2, U + 6); ctx.lineTo(ax, ay); ctx.stroke();
-      ctx.fillStyle = '#f0d060'; ctx.fillRect(ax - 2, ay - 2, 5, 5);
+      // small red arrow out from the rod, pointing where the cast goes
+      const ax = W / 2 + Math.sin(S.aim) * 40, ay = U - 4 - Math.cos(S.aim) * 26, ca = Math.cos(S.aim), sa = Math.sin(S.aim);
+      const pt = (f, s2) => [Math.round(ax + sa * f + ca * s2), Math.round(ay - ca * f + sa * s2)];
+      ctx.fillStyle = '#ff2020'; ctx.beginPath();
+      for (const [x, y] of [pt(6, 0), pt(-1, -5), pt(1, -1.5), pt(-6, -1.5), pt(-6, 1.5), pt(1, 1.5), pt(-1, 5)]) ctx.lineTo(x, y);
+      ctx.closePath(); ctx.fill();
       panel(5, U + 5, 24, 76); ctx.fillStyle = '#081012'; ctx.fillRect(10, U + 10, 14, 66);
       ctx.fillStyle = S.power > 0.85 ? '#ff4040' : '#40e060'; ctx.fillRect(11, U + 75 - S.power * 64, 12, S.power * 64);
       if (S.notch != null) { ctx.fillStyle = '#ff2020'; ctx.fillRect(8, Math.round(U + 75 - S.notch * 64), 18, 2); }   // let go here for the X
