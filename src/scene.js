@@ -47,7 +47,13 @@ function flatClassify(i, r, g, b) {
 
 // format 2 (deepwater revision): under = water + bottom + submerged + underwater cover + pad shade + shadow (static);
 // ripples = sparse surface plane that drifts 1 px; fixed = exposed props over the fish; float / sway instances animate.
-function pxData(img) { const c = canvasOf(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; }
+// pixel data kept compact (1920×1536 fields): ch = number of channels to keep (1 = grey / alpha-as-grey, 3 = RGB)
+function pxData(img, ch = 1) {
+  const c = canvasOf(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, img.width, img.height).data, n = img.width * img.height, out = new Uint8Array(n * ch);
+  for (let i = 0; i < n; i++) for (let j = 0; j < ch; j++) out[i * ch + j] = d[i * 4 + j];
+  return out;
+}
 async function loadV2(key) {
   const r = await fetch(`assets/scenes/${key}/scene.json`, { cache: 'no-store' }); if (!r.ok) return null;
   const def = await r.json(); if (def.format !== 2) return null;
@@ -55,12 +61,12 @@ async function loadV2(key) {
   await loadImages([P('under'), P('water'), P('ripples'), P('fixed'), P('shade'), P('depth'), P('surface'), P('habitat'), ...new Set(def.objects.map(o => o.asset))]);
   const under = getImage(P('under')); if (!under) return null;
   const water = getImage(P('water')), shade = getImage(P('shade')), depth = getImage(P('depth'));
-  const wpx = water && pxData(water), spx = shade && pxData(shade), dpx = depth && pxData(depth), w = under.width, h = under.height;
-  const at = (d, x, y, ch) => { x |= 0; y |= 0; return x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + ch]; };
-  return { v2: true, layered: true, w, h, img: under, under, ripples: getImage(P('ripples')), fixed: getImage(P('fixed')),
+  const wpx = water && pxData(water, 3), spx = shade && pxData(shade), dpx = depth && pxData(depth), w = under.width, h = under.height;
+  const at = (d, x, y, ch, n = 1) => { x |= 0; y |= 0; return x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * n + ch]; };
+  return { v2: true, layered: true, w, h, img: under, anchor: def.anchor || null, targets: def.targets || null, under, ripples: getImage(P('ripples')), fixed: getImage(P('fixed')),
     objects: def.objects.map((o, n) => ({ ...o, file: o.asset, img: getImage(o.asset), phase: n * 1.7, kick: 0, kv: 0 })).filter(o => o.img),
     surface: indexMask(getImage(P('surface'))), habitat: indexMask(getImage(P('habitat'))), fg: null,
-    waterAt: wpx ? (x, y) => [0, 1, 2].map(c => at(wpx, x, y, c)) : null,
+    waterAt: wpx ? (x, y) => [0, 1, 2].map(c => at(wpx, x, y, c, 3)) : null,
     shadeAt: spx ? (x, y) => at(spx, x, y, 0) / 255 : null,          // shade.png is the alpha written as grey
     depthAt: dpx ? (x, y) => at(dpx, x, y, 0) / 255 : null };        // 1 = shallowest in this art set, 0 = deepest
 }

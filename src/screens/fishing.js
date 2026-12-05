@@ -34,7 +34,12 @@ import { getImage as _img } from '../engine.js';   // crankbait sprite
 
 const W = CONFIG.W, H = CONFIG.H;
 const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
-const MAXFT = 130;                           // scene depth in ft (bottom edge → MAXFT)
+const MAXFT_OLD = 130;                       // strip / tall scenes: depth in ft (bottom edge → 130)
+// Longcast fields (1920×1536, flat, boat anchor from cast-layout.json): a fixed px-per-ft. ROM timing check in the
+// art brief: a ~37 ft cast moved the background ~569 px → about 15 px per ft. The far edge sits ~94 ft out.
+const PXFT = 15;
+const LC = () => !!(S && S.sc && S.sc.anchor);
+const MAXFT_ = () => LC() ? S.sc.anchor[1] / PXFT : MAXFT_OLD;
 const DEPTH = [6, 14, 26];                  // bottom (ft) by water layer
 const r = Math.random;
 let S, pause;
@@ -52,24 +57,28 @@ const WIND = [0.15, 0.2, 0.35, 0.4, 0.5, 0.9, 1];
 // Tall fields (far end at the top) get perspective; wide fields (e.g. 960×320) are flat and pan sideways too.
 const Fw = () => S.sc ? S.sc.w : W, Sh = () => S.sc ? S.sc.h : H * 3;
 const tall = () => Sh() > 600;
-const k = d => tall() ? 2.2 * (1 - 0.45 * Math.min(1, d / MAXFT)) : 3.4;   // px per ft (lateral); wide fields spread casts across ±400 px
-const sceneY = d => Sh() - 34 - d * (Sh() - 70) / MAXFT;
-const sceneX = (x, d) => Fw() / 2 + x * k(d);
+const k = d => LC() ? PXFT : tall() ? 2.2 * (1 - 0.45 * Math.min(1, d / MAXFT_OLD)) : 3.4;   // px per ft (lateral); wide fields spread casts across ±400 px
+const sceneY = d => LC() ? S.sc.anchor[1] - d * PXFT : Sh() - 34 - d * (Sh() - 70) / MAXFT_OLD;
+const sceneX = (x, d) => (LC() ? S.sc.anchor[0] : Fw() / 2) + x * k(d);
 const halfWidth = d => (Fw() / 2 - 10) / k(d);
-const baseX = () => Fw() / 2 - W / 2, base = () => Sh() - H;
+// base view: rod tip (ft 0) sits 34 px above the screen bottom, centred on the boat
+const baseX = () => (LC() ? S.sc.anchor[0] : Fw() / 2) - W / 2, base = () => (LC() ? S.sc.anchor[1] + 34 : Sh()) - H;
 const split = () => Math.abs(S.camX - baseX()) > 0.5 || S.camY < base() - 0.5;
-const persp = d => tall() ? k(d) / 2.2 : 1;               // sprite scale with distance (tall fields only)
-const AIM = () => tall() ? 0.6 : 1.25;
+const persp = d => LC() ? 1 : tall() ? k(d) / 2.2 : 1;               // sprite scale with distance (tall fields only)
+const AIM = () => LC() ? 0.75 : tall() ? 0.6 : 1.25;
 function toScreen(x, d, lift = 0) {
   const sy = sceneY(d), sx = sceneX(x, d);
   const px = sx - baseX(), py = sy - base() - lift;
-  if (!split() || (sy >= Sh() - PANEL && px >= 0 && px < W)) return { x: px, y: py, vis: true };
+  if (!split() || (sy >= base() + U && px >= 0 && px < W)) return { x: px, y: py, vis: true };
   const ux = sx - S.camX, uy = sy - S.camY - lift;
   return { x: ux, y: uy, vis: uy < U && ux > -8 && ux < W + 8 };
 }
 // full power throws the lure ~12 px past the top edge of the field (always onto the bank)
-const maxCast = () => (Sh() - 34 + 12) * MAXFT / (Sh() - 70);
-function fieldToFt(px, py) { const d = (Sh() - 34 - py) * MAXFT / (Sh() - 70); return { x: (px - Fw() / 2) / k(d), d }; }
+const maxCast = () => LC() ? (S.sc.anchor[1] + 12) / PXFT : (Sh() - 34 + 12) * MAXFT_OLD / (Sh() - 70);
+function fieldToFt(px, py) {
+  if (LC()) return { x: (px - S.sc.anchor[0]) / PXFT, d: (S.sc.anchor[1] - py) / PXFT };
+  const d = (Sh() - 34 - py) * MAXFT_OLD / (Sh() - 70); return { x: (px - Fw() / 2) / k(d), d };
+}
 const surfAt = (x, d) => S.sc && S.sc.surface ? S.sc.surface.at(sceneX(x, d), sceneY(d)) : 0;
 const say = (m, t = 150) => { S.msg = m; S.msgT = t; };
 const ms = () => (S.frame - S.clipStart) * 1000 / 60;
@@ -116,13 +125,13 @@ async function enterWater() {
     if (res.none) return;
     if (res.tempF) S.tempF = res.tempF;
     S.enc = res;
-    let d = Math.max(15, Math.min(MAXFT - 5, L.d + (r() < 0.5 ? -1 : 1) * (10 + r() * 15))), fx0 = L.x + (r() - 0.5) * 30;
+    let d = Math.max(15, Math.min(MAXFT_() - 5, L.d + (r() < 0.5 ? -1 : 1) * (10 + r() * 15))), fx0 = L.x + (r() - 0.5) * 30;
     const hab = S.sc.habitat, surf = S.sc.surface;
     if (hab && surf) {                                     // prefer cover (habitat ≠ open) on fishable surface near the lure
       const lx = sceneX(L.x, L.d), ly = sceneY(L.d);
       for (let i = 0; i < 80; i++) {
         const px = lx + (r() - 0.5) * 140, py = ly + (r() - 0.5) * 70, sf = surf.at(px, py);
-        if (hab.at(px, py) !== 0 && hab.at(px, py) !== 7 && (sf === 0 || sf === 3 || sf === 7)) { const q = fieldToFt(px, py); if (q.d > 10 && q.d < MAXFT - 4) { d = q.d; fx0 = q.x; break; } }
+        if (hab.at(px, py) !== 0 && hab.at(px, py) !== 7 && (sf === 0 || sf === 3 || sf === 7)) { const q = fieldToFt(px, py); if (q.d > 10 && q.d < MAXFT_() - 4) { d = q.d; fx0 = q.x; break; } }
       }
     }
     S.fish = { x: Math.max(-halfWidth(d), Math.min(halfWidth(d), fx0)), d, vx: 0, vd: 0, att: 0, t: 30,
@@ -150,7 +159,7 @@ function updateFish() {
     f.vx = tx / m * sp; f.vd = td / m * sp; f.depth += Math.sign(L.depth - f.depth) * 0.08;
     if (f.att === 3 && m < 2 && S.mode === 'retrieve') { S.mode = 'bite'; S.window = 90; S.hookHold = 0; say('!', 60); S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
   }
-  f.d = Math.max(8, Math.min(MAXFT - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
+  f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
 }
 
 // E: extra fish that follow the lure but never bite (only the server-rolled fish can). They hang 8–25 ft off the
@@ -159,7 +168,7 @@ function spawnDecoys(L, n, res) {
   S.decoys = [];
   const sp = res ? res.sp : Math.floor(r() * SPECIES.length), lb0 = res ? res.lb : 1 + r() * 3;
   for (let i = 0; i < n; i++) {
-    const a = r() * Math.PI * 2, dist = 18 + r() * 20, d = Math.max(10, Math.min(MAXFT - 5, L.d + Math.cos(a) * dist));
+    const a = r() * Math.PI * 2, dist = 18 + r() * 20, d = Math.max(10, Math.min(MAXFT_() - 5, L.d + Math.cos(a) * dist));
     S.decoys.push({ sp, lb: Math.max(0.5, lb0 * (0.6 + r() * 0.6)), x: Math.max(-halfWidth(d), Math.min(halfWidth(d), L.x + Math.sin(a) * dist)), d,
       vx: 0, vd: 0, t: 20 + Math.floor(r() * 40), depth: 1 + r() * 4, att: 0, keep: 8 + r() * 17, flee: 0 });
   }
@@ -175,7 +184,7 @@ function updateDecoys() {
       const sp = m > f.keep ? 0.12 : -0.04;                  // close in to `keep` ft, then hover / drift off
       f.vx = tx / m * sp + (r() - 0.5) * 0.08; f.vd = td / m * sp + (r() - 0.5) * 0.08; f.att = m < 20 ? 1 : 0;
     }
-    f.d = Math.max(6, Math.min(MAXFT - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
+    f.d = Math.max(6, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
   }
   if (S.decoys) S.decoys = S.decoys.filter(f => f.flee < 90);
 }
@@ -216,7 +225,7 @@ function updateFight() {
     if (reeling && S.tension >= 0) { F.d -= 0.18; F.x *= 0.995; }
   }
   S.tension = Math.max(-20, S.tension + dT / 60);
-  F.d = Math.min(MAXFT - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
+  F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
   if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
   if (S.tension < 0) { if (++F.slackT >= 300) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
@@ -288,7 +297,7 @@ export const fishingScreen = {
         const M = S.mark;
         if (input.down.left) M.x -= 0.6; if (input.down.right) M.x += 0.6;
         if (input.down.up) M.d += 0.8; if (input.down.down) M.d -= 0.8;
-        M.d = Math.max(12, Math.min(MAXFT, M.d)); M.x = Math.max(-halfWidth(M.d), Math.min(halfWidth(M.d), M.x));
+        M.d = Math.max(12, Math.min(MAXFT_(), M.d)); M.x = Math.max(-halfWidth(M.d), Math.min(halfWidth(M.d), M.x));
       } else {
         if (input.down.left) S.aim = Math.max(-AIM(), S.aim - 0.02);
         if (input.down.right) S.aim = Math.min(AIM(), S.aim + 0.02);
@@ -305,7 +314,7 @@ export const fishingScreen = {
     } else if (S.mode === 'casting') {
       if (ms() >= eventTime('cast', 'line_release') && !S.lure) {
         const dist = 12 + S.castPow * (maxCast() - 12);
-        S.lure = { x: 0, d: 3, depth: 0, tx: Math.sin(S.aim) * dist, td: Math.cos(S.aim) * dist, t: 0, dur: 24 + dist * 0.35 };
+        S.lure = { x: 0, d: 3, depth: 0, tx: Math.sin(S.aim) * dist, td: Math.cos(S.aim) * dist, t: 0, dur: LC() ? 60 + dist * 0.9 : 24 + dist * 0.35 };   // longcast: ~1.6 s at 37 ft, ~2.3 s at full length (ROM timing)
         S.lure.tx = Math.max(-halfWidth(S.lure.td), Math.min(halfWidth(S.lure.td), S.lure.tx));
       }
       if (S.lure) {

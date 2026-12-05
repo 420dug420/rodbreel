@@ -145,7 +145,11 @@ def layered_lake01():
                 index_grey(folder / f'{m}-mask.png').save(out / f'{m}.png')
             for old in ('base.png', 'shadow.png'):
                 if (out / old).exists(): (out / old).unlink()
-            (out / 'scene.json').write_text(json.dumps({'format': 2, 'source': s['folder'], 'size': s['size'], 'objects': objs}))
+            meta = {'format': 2, 'source': s['folder'], 'size': s['size'], 'objects': objs}
+            cl = folder / 'cast-layout.json'                 # longcast fields: flat world, boat anchor + sample targets
+            if cl.exists():
+                L = json.loads(cl.read_text()); meta['anchor'] = L['boat_anchor_px']; meta['targets'] = L.get('cast_targets_px', {})
+            (out / 'scene.json').write_text(json.dumps(meta))
             continue
         base = Image.open(folder / '00-water.png').convert('RGBA')
         if '10-submerged.png' in layers: base.alpha_composite(Image.open(folder / '10-submerged.png').convert('RGBA'))
