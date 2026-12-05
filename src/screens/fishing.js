@@ -183,7 +183,7 @@ async function enterWater() {
   if (getImage('fx/lure_entry')) S.fx.add('lure_entry', L.x, L.d); else ripple(L.x, L.d, 1.4);
   pokeAt(L.x, L.d, 6);
   spookAt(L);                                                    // a lure landing on a fish scares it off
-  if (S.pop) recruitFollowers(L, 0.45);
+  if (S.pop && L.d > 25) recruitFollowers(L, 0.25);
   if (S.pop) return popBite(L);                                   // the day's real fish decide (server-confirmed online)
   try {
     const res = await cast({ spotId: S.spot.id, lureIdx: state.lureIdx, color: state.color });
@@ -205,15 +205,17 @@ async function enterWater() {
   } catch (e) { say(/slow/.test(e.message) ? 'EASY! LET THE WATER SETTLE.' : 'NO SIGNAL FROM THE LAKE.'); }
 }
 
+function leaveFish(f) {
+  const L = S.lure || f; f.att = 0; f.orb = null; f.leaving = 110;
+  f.leaveTo = { x: f.x + (f.x >= L.x ? 1 : -1) * 25, d: Math.min(MAXFT_() - 6, Math.max(L.d + 30, MAXFT_() * 0.75)) };
+  if (!S.msgT) say('IT LOST INTEREST.', 50);
+}
 function fishThink(f) {
   const L = S.lure; if (!L || S.mode !== 'retrieve') { f.att = 0; return; }
   const dist = Math.hypot(f.x - L.x, f.d - L.d);
   const ok = (Math.abs(f.depth - L.depth) < 9 || S.rhythm >= 30) && dist < 45;   // good lure work pulls fish from any depth
   const I = ok && !S.fast ? interest(S.enc.sp, S.enc.cls, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm + frogBonus() }) : 0;
-  if (f.att === 0 && I >= 60) f.att = 1;
-  else if (f.att === 1 && I >= 90) f.att = 2;
-  else if (f.att >= 1 && I < 60) f.att--;
-  else if (f.att === 2 && dist < 14 && r() < 25 / 128) f.att = 3;          // strike roll (ROM action list odds)
+  if (f.att === 0 && I >= 60 && L.d > 20) { f.att = 1; f.judge = 150 + Math.floor(r() * 90); f.good = 0; f.bad = 0; }   // the rest is judged in updateFish
 }
 
 // heading for drawing: follows the velocity, but holds the last one when the fish is nearly still (no spinning in place)
@@ -245,8 +247,26 @@ const SWIM = 0.2;   // ft per frame cruising near the lure (about 12 ft/s)
 const surfId = F => { const id = SPECIES[F.sp].id; if (id !== 'largemouth_bass') return id; const b = 'largemouth_' + buildFor(F.lb); return surfaceReady(b) ? b : id; };
 function updateFish() {
   const f = S.fish; if (!f) return;
-  if (--f.t <= 0) { f.t = 50 + Math.floor(r() * 80); fishThink(f); if (f.att === 0) { f.h = null; f.orb = null; f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
   const L = S.lure;
+  if (f.leaving) {                                               // lost interest: swims off to deep water and is gone
+    steer(f, f.leaveTo.x, f.leaveTo.d, 0.3, 0.08);
+    f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
+    if (--f.leaving <= 0) { if (f.slot != null) backToPop(f, true); S.fish = null; S.enc = null; }
+    return;
+  }
+  if (f.att === 0 && --f.t <= 0) { f.t = 40 + Math.floor(r() * 60); fishThink(f); if (f.att === 0) { f.h = null; f.orb = null; f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
+  // Interested → it sizes the lure up for 2.5-4 s. Worked the right way it gets keen and strikes; worked wrong
+  // (or reeled to the boat, or fast-reeled) it gives up and leaves. No endless following.
+  if ((f.att === 1 || f.att === 2) && L) {
+    const work = S.rhythm + frogBonus();
+    if (work >= 20) f.good++; else f.bad++;
+    if (f.att === 1 && f.good > 60 && f.good > f.bad) { f.att = 2; say('IT\'S INTERESTED...', 50); }
+    if (--f.judge <= 0 || L.d < 16 || S.fast || L.onLand) {
+      if (f.att === 2 && f.good > f.bad && L.d >= 14 && !S.fast) { f.att = 3; f.strikeT = 120; }
+      else return leaveFish(f);
+    }
+  }
+  if (f.att === 3 && --f.strikeT <= 0) return leaveFish(f);        // missed its chance
   if (f.att > 0 && L) {
     // steer toward the lure (or a spot just behind it) instead of snapping: ease off near the target so it
     // never overshoots and flips round, and turn gradually
@@ -296,7 +316,7 @@ function homePoint(rr) {
     const px = rr() * Fw(), py = far ? rr() * Sh() * 0.25 : rr() * Sh() * 0.92, sf = surf ? surf.at(px, py) : 0;
     if (surf && !(sf === 0 || sf === 3 || sf === 7)) continue;
     const q = fieldToFt(px, py);
-    if (q.d < 12 || q.d > MAXFT_() - 6 || Math.abs(q.x) > halfWidth(q.d)) continue;
+    if (q.d < 28 || q.d > MAXFT_() - 6 || Math.abs(q.x) > halfWidth(q.d)) continue;   // never hang about near the boat
     if (!hab || i > 60 || (hab.at(px, py) !== 0 && hab.at(px, py) !== 7)) return q;   // cover first, then anywhere wet
   }
   return { x: 0, d: 30 };
@@ -323,15 +343,16 @@ function recruitFollowers(L, chance) {
   for (const f of S.pop || []) {
     if (now >= 3) break;
     if (f.follow || f.spook > 0 || Math.hypot(f.x - L.x, f.d - L.d) > 40 || Math.random() > chance) continue;
-    f.follow = 240 + Math.floor(Math.random() * 360); f.orb = null; f.h = null;
+    f.follow = 120 + Math.floor(Math.random() * 120); f.orb = null; f.h = null;
   }
 }
 function updatePop() {
   const L = S.lure, live = L && S.mode === 'retrieve' && !L.onLand;
-  if (live && S.frame % 60 === 0) recruitFollowers(L, 0.15 + S.rhythm / 100);
+  if (live && S.frame % 60 === 0 && S.rhythm >= 15 && L.d > 25) recruitFollowers(L, 0.1 + S.rhythm / 120);
   for (const f of S.pop || []) {
     if (f.follow) {
-      if (!live || S.fast || --f.follow <= 0) { f.follow = 0; f.orb = null; f.h = null; f.t = 0; f.vx *= 0.5; f.vd *= 0.5; }
+      if (S.rhythm < 12) f.follow -= 2;                            // worked wrong: they drift off sooner
+      if (!live || S.fast || L.d < 22 || --f.follow <= 0) { f.follow = 0; f.orb = null; f.h = null; f.t = 0; f.spook = 60; f.vx = 0; f.vd = 0.5; f.home = homePoint(Math.random); }
       else { orbit(f, L, 4.5, SWIM, 0.1); f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx)); continue; }
     }
     if (f.spook > 0) { f.spook--; if (f.spook === 0) { f.vx = 0; f.vd = 0; } }
@@ -382,7 +403,7 @@ function updateFight() {
   else if (--F.nextRun <= 0) {
     if (F.st > F.max / 4) {                                   // runs only while it has strength left
       const St = style(F.sp); F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * St.len * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
-      if (r() < style(F.sp).jump) F.surf = startSurface(surfId(F), 'jump', F.dir);     // some runs open with a jump (species)
+      if (F.lb >= 3.5 && r() < style(F.sp).jump) F.surf = startSurface(surfId(F), 'jump', F.dir);     // medium and big fish jump; small ones don't
       say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
     } else F.nextRun = 120;
     if (!F.run) F.nextRun = (120 + r() * 180) / style(F.sp).run;
@@ -409,6 +430,7 @@ function updateFight() {
     F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.05;           // wanders; no effect on tension
     if (reeling && S.tension >= 0) { F.d -= 0.07; F.x *= 0.997; }   // ~4 ft/s while cranking: fights take a while, as in the original
   }
+  if (dT > 0) dT *= Math.max(0.1, Math.min(1.1, (F.lb - 1) / 7));    // small fish barely strain the line; 8 lb+ at full
   S.tension = Math.max(-20, S.tension + dT / 60);
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
   if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
@@ -656,7 +678,8 @@ export const fishingScreen = {
       if (fr < 0) {                                             // clip over: back underwater where it landed
         if (s.clip === 'jump') F.x += reentryPx(s, s.scale || 1) / k(F.d);
         F.surf = null; F.poseT = 0;
-        if (s.frames > 10 && !s.okAny) { state.loseLure(LURES[state.lureIdx].id); reset(s.clip === 'jump' ? 'IT JUMPED AND SNAPPED THE LINE!' : 'IT SHOOK FREE AND SNAPPED THE LINE!'); }
+        if (s.clip === 'jump' && s.frames > 10 && !s.okAny) { state.loseLure(LURES[state.lureIdx].id); reset('IT JUMPED AND SNAPPED THE LINE!'); }
+        else if (s.clip === 'head_shake' && s.frames > 10 && !s.okAny) S.tension += 15 * Math.max(0.1, Math.min(1.1, (F.lb - 1) / 7));   // shake: costs strain, no instant snap
       } else {
         const p = toScreen(F.x, F.d);
         if (!s.scale) s.scale = Math.max(0.75, Math.min(1.5, Math.round(streakLen(F.lb, persp(F.d)) / profileLen(s.id) * 4) / 4));
