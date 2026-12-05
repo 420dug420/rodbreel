@@ -608,7 +608,7 @@ export const fishingScreen = {
           if (!(F.poseT > 0)) {
             const home = Math.atan2(-F.x, -F.d) + Math.PI;              // head pointing away from the boat
             if (F.run) { F.pose = r() < 0.7 ? POSE.STRAIGHT : POSE.CURVE; F.ang = Math.atan2(F.dir * k(F.d), 1) + (r() - 0.5) * 0.4; F.poseT = 10 + Math.floor(r() * 12); }
-            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = input.down.A && S.tension >= 0 ? home + Math.PI + (r() - 0.5) * 0.9 : home + (r() - 0.5) * 3;   // being cranked: dragged in head first F.poseT = Math.round((6 + Math.floor(r() * 10)) / (F.tired || 1)); }   // tired = slower thrash
+            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = input.down.A && S.tension >= 0 ? home + Math.PI + (r() - 0.5) * 0.9 : home + (r() - 0.5) * 3; /* being cranked: dragged in head first */ F.poseT = Math.round((6 + Math.floor(r() * 10)) / (F.tired || 1)); }   // tired = slower thrash
             F.side = r() < 0.5 ? -1 : 1; F.water = waterAt(p.x, p.y);
           }
           F.poseT--;
