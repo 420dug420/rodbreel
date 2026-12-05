@@ -13,7 +13,8 @@ const MASTER_LEN = 123, STEPS = 32;
 export const UW_ART = BUILDS.flatMap(b => Object.keys(CLIP).map(c => `${P}${b}/${c}-master`));
 
 export const buildFor = lb => lb < 3.5 ? 'standard' : lb < 7 ? 'heavy' : 'trophy';
-export const uwReady = (spId) => spId === 'largemouth_bass' && !!getImage(`${P}standard/cruise-master`);
+const FORCE_SHADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fishart') === 'shadow';   // ?fishart=shadow compares
+export const uwReady = (spId) => !FORCE_SHADOW && spId === 'largemouth_bass' && !!getImage(`${P}standard/cruise-master`);
 
 // animation state on the fish object: picks cruise, or a turn clip while it is turning hard
 function frameOf(f, turn, now) {

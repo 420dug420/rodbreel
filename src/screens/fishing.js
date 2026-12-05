@@ -402,12 +402,12 @@ function updateFight() {
     if (reeling) dT += 35;                                     // cranking into a run
     if (ry < 0) dT -= 6;
     const k2 = (turning ? 0.25 : 1) * style(F.sp).speed * F.tired;     // tired fish run slower
-    F.d += 0.22 * k2; F.x += F.dir * 0.18 * k2;
+    F.d += 0.12 * k2; F.x += F.dir * 0.12 * k2;                 // runs take line slowly (original: a few ft a second)
   } else {
     if (reeling) dT += 4;
     if (ry > 0) dT += 5; else if (ry < 0) dT -= 4;
     F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.05;           // wanders; no effect on tension
-    if (reeling && S.tension >= 0) { F.d -= 0.18; F.x *= 0.995; }
+    if (reeling && S.tension >= 0) { F.d -= 0.07; F.x *= 0.997; }   // ~4 ft/s while cranking: fights take a while, as in the original
   }
   S.tension = Math.max(-20, S.tension + dT / 60);
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
@@ -608,7 +608,7 @@ export const fishingScreen = {
           if (!(F.poseT > 0)) {
             const home = Math.atan2(-F.x, -F.d) + Math.PI;              // head pointing away from the boat
             if (F.run) { F.pose = r() < 0.7 ? POSE.STRAIGHT : POSE.CURVE; F.ang = Math.atan2(F.dir * k(F.d), 1) + (r() - 0.5) * 0.4; F.poseT = 10 + Math.floor(r() * 12); }
-            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = home + (r() - 0.5) * 3; F.poseT = Math.round((6 + Math.floor(r() * 10)) / (F.tired || 1)); }   // tired = slower thrash
+            else { F.pose = [POSE.HOOK, POSE.CURL, POSE.CURVE, POSE.HOOK][Math.floor(r() * 4)]; F.ang = input.down.A && S.tension >= 0 ? home + Math.PI + (r() - 0.5) * 0.9 : home + (r() - 0.5) * 3;   // being cranked: dragged in head first F.poseT = Math.round((6 + Math.floor(r() * 10)) / (F.tired || 1)); }   // tired = slower thrash
             F.side = r() < 0.5 ? -1 : 1; F.water = waterAt(p.x, p.y);
           }
           F.poseT--;
