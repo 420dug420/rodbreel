@@ -23,7 +23,7 @@ import { fxList } from '../fx.js';
 // 3 hard fade steps (SNES colour-math feel): faint = deep / cruising, half = closing on the lure, solid = hooked
 const FADE = [0.3, 0.55, 0.9];
 const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
-import { drawLure, rowFor, LURE_ART } from '../lurewater.js';
+import { drawLure, rowFor, LURE_ART, lureCentre } from '../lurewater.js';
 import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
 import { silhouette, streak, streakLen, POSE, tintedFx } from '../shadows.js';
 // B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
@@ -109,20 +109,51 @@ function play(name) { S.clip = name; S.clipStart = S.frame; }
 
 function newScene(arg) {
   const sc = { spot: arg.spot, sc: null, fx: fxList(), tempF: arg.tempF, frame: 0, mode: 'aim', aim: 0, power: 0, pdir: 1, clip: null, clipStart: 0,
-    lure: null, fish: null, enc: null, rhythm: 0, gaps: [], lastPulse: 0, good: 0, idle: 0, window: 0, F: null,
+    lure: null, fish: null, enc: null, rhythm: 0, work: [], workGrade: 'POOR', fast: false, lastReelTap: -99, biting: false, lastPulse: 0, idle: 0, window: 0, F: null,
     tension: 0, slack: 0, msg: null, msgT: 0, camX: 0, camY: 0 };
   sc.st = spotType(arg.spot); sc.bottom = DEPTH[SPOTS[sc.st].layer];
   return sc;
 }
 
 function pulse() {
-  const lure = LURES[state.lureIdx], gap = S.frame - S.lastPulse; S.lastPulse = S.frame;
+  S.lastPulse = S.frame;
   if (S.lure && S.lure.depth >= 0.5 && getImage('fx/lure_bubbles')) S.fx.add('lure_bubbles', S.lure.x, S.lure.d);   // jerk under water
   else if (S.lure && getImage('fx/lure_idle')) S.fx.add('lure_idle', S.lure.x, S.lure.d);
-  S.gaps.push(gap); if (S.gaps.length > 4) S.gaps.shift();
-  if (S.gaps.length < 4) return;
-  if (S.gaps.every((g, i) => !lure.rhythm[i] || g <= lure.rhythm[i])) { if (++S.good >= Math.ceil(lure.need / 6)) { S.good = 0; S.rhythm = Math.min(40, S.rhythm + 5); } }
-  else { S.good = 0; S.rhythm = Math.max(0, S.rhythm - 10); }
+}
+
+// ---- working the lure ----
+// Each lure has a way it likes to be worked. Reel = Space, steer = A/D while reeling.
+//   zigzag  (minnow, crank, stick): fast side to side, A/D flipped quickly while reeling
+//   steady  (spinner, inline, spinnerbait): a slow straight line, reel held, no steering
+//   still   (frog): barely moving; huge in lily pads, poor anywhere else
+//   swing   (the rest): slow reel, changing direction every second or so
+export const WORK = { minnow: 'zigzag', crank: 'zigzag', stick: 'zigzag', spinner: 'steady', inline: 'steady', spinnerbait: 'steady', frog: 'still' };
+export const workOf = id => WORK[id] || 'swing';
+export const WORK_TIP = { zigzag: 'FAST SIDE TO SIDE', steady: 'SLOW AND STRAIGHT', still: 'BARELY MOVE IT', swing: 'SLOW, SWING SIDE TO SIDE' };
+const band = (v, lo, hi, soft) => v < lo ? Math.max(0, 1 - (lo - v) / soft) : v > hi ? Math.max(0, 1 - (v - hi) / soft) : 1;
+function workScore(style) {                      // 0..1 over the last 3 s of input
+  const w = S.work, n = w.length; if (n < 60) return 0;
+  let reel = 0, steer = 0, moving = 0, flips = 0, last = 0;
+  for (const s of w) { if (s.r) reel++; if (s.d) { steer++; if (last && s.d !== last) flips++; last = s.d; } if (s.r || s.d) moving++; }
+  const rf = reel / n, sf = steer / n, mf = moving / n, fps = flips / (n / 60);   // flips per second
+  if (style === 'zigzag') return Math.min(1, fps / 2) * Math.min(1, rf / 0.35);
+  if (style === 'steady') return band(rf, 0.75, 1, 0.4) * (1 - Math.min(1, sf * 4));
+  if (style === 'still') return 1 - Math.min(1, mf / 0.25);
+  return band(fps, 0.35, 1.3, 0.6) * band(rf, 0.25, 0.85, 0.3) * Math.min(1, sf / 0.3);   // swing
+}
+function updateWork() {
+  const lure = LURES[state.lureIdx], style = workOf(lure.id);
+  S.work.push({ r: !!input.down.A, d: input.down.A ? S.rodX : 0 }); if (S.work.length > 180) S.work.shift();
+  const target = S.fast ? 0 : 40 * workScore(style);
+  S.rhythm += (target - S.rhythm) * 0.03;
+  S.workGrade = S.rhythm >= 28 ? 'GOOD' : S.rhythm >= 14 ? 'OK' : 'POOR';
+}
+// frog: big bonus in a pad bed or on floating leaves, poor everywhere else
+function frogBonus() {
+  if (LURES[state.lureIdx].id !== 'frog' || !S.lure) return 0;
+  const px = sceneX(S.lure.x, S.lure.d), py = sceneY(S.lure.d);
+  const pads = S.spot.habitat === 'pads' || (S.sc && S.sc.habitat && S.sc.habitat.at(px, py) === 2) || surfAt(S.lure.x, S.lure.d) === 3;
+  return pads ? 30 : -30;
 }
 
 function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
@@ -132,7 +163,7 @@ function reset(m) {
   if (m) say(m);
   if (S.fish && S.fish.slot != null) backToPop(S.fish, true);                       // missed / reeled away: it swims off
   if (S.F && S.F.pop && S.mode !== 'landing') backToPop({ ...S.F.pop, x: S.F.x, d: S.F.d }, true);   // got off the hook
-  Object.assign(S, { mode: 'aim', lure: null, fish: null, decoys: [], enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, gaps: [], clip: null, power: 0 }); }
+  Object.assign(S, { mode: 'aim', lure: null, fish: null, decoys: [], enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, work: [], fast: false, biting: false, clip: null, power: 0 }); }
 
 async function splash() {
   const L = S.lure, surf = surfAt(L.x, L.d);
@@ -171,7 +202,7 @@ function fishThink(f) {
   const L = S.lure; if (!L || S.mode !== 'retrieve') { f.att = 0; return; }
   const dist = Math.hypot(f.x - L.x, f.d - L.d);
   const ok = (Math.abs(f.depth - L.depth) < 9 || S.rhythm >= 30) && dist < 45;   // good lure work pulls fish from any depth
-  const I = ok ? interest(S.enc.sp, S.enc.cls, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm }) : 0;
+  const I = ok && !S.fast ? interest(S.enc.sp, S.enc.cls, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm + frogBonus() }) : 0;
   if (f.att === 0 && I >= 60) f.att = 1;
   else if (f.att === 1 && I >= 90) f.att = 2;
   else if (f.att >= 1 && I < 60) f.att--;
@@ -257,8 +288,8 @@ function updatePop() {
 }
 // offline encounter: the chance of an encounter is the spot's (with temperature and weather); which fish comes is
 // weighted by distance to the lure and how much that species likes the lure
-async function popBite(L) {
-  const act = activity(S.tempF), base = (S.spot.chance || 0.3) * (0.75 + act / 140) * (WEATHER_BITE[state.weather] || 1);
+async function popBite(L, work = 1) {
+  const act = activity(S.tempF), base = (S.spot.chance || 0.3) * (0.75 + act / 140) * (WEATHER_BITE[state.weather] || 1) * work;
   const lure = LURES[state.lureIdx], near = S.pop.filter(f => !f.spook && Math.hypot(f.x - L.x, f.d - L.d) < 40);
   if (!near.length || Math.random() >= base) return;
   const w = near.map(f => (1 / (1 + Math.hypot(f.x - L.x, f.d - L.d) / 12)) * (1 + (lure.species[SPECIES[f.sp].id] || 0) / 40));
@@ -415,16 +446,31 @@ export const fishingScreen = {
         S.lure.tx = Math.max(-halfWidth(S.lure.td), Math.min(halfWidth(S.lure.td), S.lure.tx));
       }
       if (S.lure) {
-        const L = S.lure; L.t = Math.min(1, L.t + 1 / L.dur); L.x = L.tx * L.t; L.d = 3 + (L.td - 3) * L.t;
+        const L = S.lure;
+        if (S.rodX) { L.tx += S.rodX * (0.25 + 0.5 * L.t); L.tx = Math.max(-halfWidth(L.td), Math.min(halfWidth(L.td), L.tx)); }   // A/D curve the cast in flight
+        L.t = Math.min(1, L.t + 1 / L.dur); L.x = L.tx * L.t; L.d = 3 + (L.td - 3) * L.t;
         if (ms() >= clipLength('cast')) S.clip = null;
         if (L.t >= 1) { S.clip = null; S.mode = 'landed'; S.power = 0; splash(); }
       }
     } else if (S.mode === 'retrieve') {
       const L = S.lure; let step = 0;
-      if (input.pressed.A || input.pointer?.tap) { pulse(); step += 1.3; S.idle = 0; play('reel'); }
-      else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
-      if (input.down.A) { step += 0.13; L.depth += (lure.depth - L.depth) * 0.03; }
-      else { S.idle++; if (!L.onLand) L.depth = Math.min(S.bottom, L.depth + lure.sink / 60); if (S.idle > 180) S.rhythm = Math.max(0, S.rhythm - 0.1); }
+      // hold S and double-tap Space: fast reel straight back to the boat (no bites)
+      if (input.pressed.A) { if (input.down.down && S.frame - S.lastReelTap < 18 && !S.fast) { S.fast = true; say('FAST REEL', 40); } S.lastReelTap = S.frame; }
+      updateWork();
+      if (S.fast) { step = 0.9; S.idle = 0; if (S.frame % 6 === 0) play('reel'); }
+      else {
+        if (input.pressed.A || input.pointer?.tap) { pulse(); step += 1.3; S.idle = 0; play('reel'); }
+        else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
+        if (input.down.A) {
+          step += 0.13; L.depth += (lure.depth - L.depth) * 0.03;
+          if (S.rodX && !L.onLand) { L.x = Math.max(-halfWidth(L.d), Math.min(halfWidth(L.d), L.x + S.rodX * 0.32)); L.vx = S.rodX; }   // A/D drag it sideways
+        }
+        // good work draws in nearby fish over time (not only on the splash)
+        if (S.pop && !S.fish && !S.biting && !L.onLand && S.frame % 90 === 45 && S.rhythm + frogBonus() >= 15) {
+          S.biting = true; popBite(L, (S.rhythm + frogBonus()) / 40).finally(() => { S.biting = false; });
+        }
+      }
+      if (!input.down.A && !S.fast) { S.idle++; if (!L.onLand) L.depth = Math.min(S.bottom, L.depth + lure.sink / 60); }
       if (lure.depth === 0 && lure.sink === 0) L.depth = 0;
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
@@ -583,11 +629,14 @@ export const fishingScreen = {
       text('DEPTH', 9, H - 24, UI.dim); text(`${(L ? L.depth : 0).toFixed(1)}FT`, 9, H - 15, UI.hi);
     }
     box(W - 74, H - 46, 72, 44);
-    art(`lures/${LURES[state.lureIdx].id}`, W - 68, H - 42, (x, y) => { ctx.fillStyle = state.color ? '#c0a060' : '#f04040'; ctx.fillRect(x + 14, y + 8, 32, 10); });
+    { const id = LURES[state.lureIdx].id, [ox, oy] = lureCentre(id, 2);
+      ctx.save(); ctx.beginPath(); ctx.rect(W - 71, H - 43, 66, 26); ctx.clip();
+      if (!drawLure(id, Math.round(W - 42 - ox * 2), Math.round(H - 30 - oy * 2), 2, false, { air: true, scale: 2 })) { ctx.fillStyle = '#f04040'; ctx.fillRect(W - 54, H - 34, 32, 10); }
+      ctx.restore(); }
     ctext(LURES[state.lureIdx].name.slice(0, 11), W - 38, H - 17, UI.cream);
     { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 22, H - 41, n ? UI.hi : '#ff4040'); }
     if (['retrieve', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
-    const hint = S.marking ? 'WASD MOVE THE X  Q DONE  HOLD SPACE' : { aim: 'A/D AIM  Q MARK  HOLD SPACE TO CAST', retrieve: 'SPACE REEL  TAP TO TWITCH', fight: 'S UP  W DOWN  A/D VS THE RUN  SPACE REEL' }[S.mode];
+    const hint = S.marking ? 'WASD MOVE THE X  Q DONE  HOLD SPACE' : { aim: 'A/D AIM  Q MARK  HOLD SPACE TO CAST', retrieve: S.fast ? 'FAST REEL' : `SPACE REEL  A/D STEER  WORK: ${S.workGrade}`, casting: 'A/D CURVE THE CAST', fight: 'S UP  W DOWN  A/D VS THE RUN  SPACE REEL' }[S.mode];
     if (hint && !pause.open) chip(hint, W / 2, 22, UI.cream, 'c');
     if (S.mode === 'bite') title('STRIKE! HOLD S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
     if (S.msgT > 0 && S.msg) chip(S.msg, W / 2, 40, UI.hi, 'c');
