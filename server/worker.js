@@ -162,10 +162,12 @@ const OPEN_WATER = { id: 'open_water', name: 'OPEN WATER', habitat: 'open', chan
   weights: { largemouth_bass: 30, smallmouth_bass: 25, walleye: 25, northern_pike: 10, yellow_perch: 10 } };
 
 // Spot under a point: the matching ellipse with the smallest normalised squared distance (ties: listed order).
+// Spots reach well past their drawn cover: the art's ellipses are scaled up by SPOT_RANGE.
+const SPOT_RANGE = 3;
 function spotAt(lakeId, x, y) {
   let best = null, bd = 1;
   for (const s of LAKES[lakeId].spots) {
-    const d = ((x - s.cx) / s.rx) ** 2 + ((y - s.cy) / s.ry) ** 2;
+    const d = ((x - s.cx) / (s.rx * SPOT_RANGE)) ** 2 + ((y - s.cy) / (s.ry * SPOT_RANGE)) ** 2;
     if (d <= 1 && d < bd) { bd = d; best = s; }
   }
   return best;

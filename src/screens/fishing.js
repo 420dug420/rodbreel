@@ -39,6 +39,11 @@ import { getImage as _img } from '../engine.js';   // crankbait sprite
 
 const W = CONFIG.W, H = CONFIG.H;
 const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
+// Scene zoom: the water is drawn at Z (0.75 = see a third more of the field). The scene works in a virtual
+// screen VW x VH; the HUD stays at the real screen size. ?zoom=1 / 0.75 / 0.5 to compare.
+const ZQ = typeof location !== 'undefined' ? parseFloat(new URLSearchParams(location.search).get('zoom')) : NaN;
+const Z = ZQ > 0 && ZQ <= 1 ? ZQ : 0.75;
+const VW = W / Z, VH = H / Z, VU = U / Z, VPANEL = PANEL / Z;
 const MAXFT_OLD = 130;                       // strip / tall scenes: depth in ft (bottom edge → 130)
 // Longcast fields (1920×1536, flat, boat anchor from cast-layout.json): a fixed px-per-ft. ROM timing check in the
 // art brief: a ~37 ft cast moved the background ~569 px → about 15 px per ft. The far edge sits ~94 ft out.
@@ -85,16 +90,16 @@ const sceneY = d => LC() ? S.sc.anchor[1] - d * PXFT : Sh() - 34 - d * (Sh() - 7
 const sceneX = (x, d) => (LC() ? S.sc.anchor[0] : Fw() / 2) + x * k(d);
 const halfWidth = d => (Fw() / 2 - 10) / k(d);
 // base view: rod tip (ft 0) sits 34 px above the screen bottom, centred on the boat
-const baseX = () => (LC() ? S.sc.anchor[0] : Fw() / 2) - W / 2, base = () => (LC() ? S.sc.anchor[1] + 34 : Sh()) - H;
+const baseX = () => (LC() ? S.sc.anchor[0] : Fw() / 2) - VW / 2, base = () => (LC() ? S.sc.anchor[1] + 34 : Sh()) - VH;
 const split = () => Math.abs(S.camX - baseX()) > 0.5 || S.camY < base() - 0.5;
 const persp = d => LC() ? 1 : tall() ? k(d) / 2.2 : 1;               // sprite scale with distance (tall fields only)
 const AIM = () => LC() ? 0.75 : tall() ? 0.6 : 1.25;
 function toScreen(x, d, lift = 0) {
   const sy = sceneY(d), sx = sceneX(x, d);
   const px = sx - baseX(), py = sy - base() - lift;
-  if (!split() || (sy >= base() + U && px >= 0 && px < W)) return { x: px, y: py, vis: true };
+  if (!split() || (sy >= base() + VU && px >= 0 && px < VW)) return { x: px, y: py, vis: true };
   const ux = sx - S.camX, uy = sy - S.camY - lift;
-  return { x: ux, y: uy, vis: uy < U && ux > -8 && ux < W + 8 };
+  return { x: ux, y: uy, vis: uy < VU && ux > -8 && ux < VW + 8 };
 }
 // full power throws the lure ~12 px past the top edge of the field (always onto the bank)
 const maxCast = () => LC() ? (S.sc.anchor[1] + 12) / PXFT : (Sh() - 34 + 12) * MAXFT_OLD / (Sh() - 70);
@@ -252,7 +257,8 @@ function updateDecoys() {
 function homePoint(rr) {
   const hab = S.sc && S.sc.habitat, surf = S.sc && S.sc.surface;
   for (let i = 0; i < 120; i++) {
-    const px = rr() * Fw(), py = rr() * Sh() * 0.92, sf = surf ? surf.at(px, py) : 0;
+    const far = i < 90 && rr() < 0.8;                         // 80%: the far quarter of the water (back of the scene)
+    const px = rr() * Fw(), py = far ? rr() * Sh() * 0.25 : rr() * Sh() * 0.92, sf = surf ? surf.at(px, py) : 0;
     if (surf && !(sf === 0 || sf === 3 || sf === 7)) continue;
     const q = fieldToFt(px, py);
     if (q.d < 12 || q.d > MAXFT_() - 6 || Math.abs(q.x) > halfWidth(q.d)) continue;
@@ -398,11 +404,11 @@ export const fishingScreen = {
     S.frame++; if (S.msgT > 0) S.msgT--;
     S.fx.step(); stepObjects(S.sc);
     if (S.frame % 14 === 0) {                               // glints on open water in view
-      const px = S.camX + r() * W, py = S.camY + r() * U;
+      const px = S.camX + r() * VW, py = S.camY + r() * VU;
       if ((S.sc.surface ? S.sc.surface.at(px, py) : 0) === 0) { const q = fieldToFt(px, py); S.fx.add('glint', q.x, q.d); }
     }
     if ([3, 4, 6].includes(state.weather)) for (let i = 0; i < (state.weather === 6 ? 3 : 1); i++) if (r() < 0.5) {
-      const px = S.camX + r() * W, py = S.camY + r() * U, q = fieldToFt(px, py); S.fx.add('rain', q.x, q.d);
+      const px = S.camX + r() * VW, py = S.camY + r() * VU, q = fieldToFt(px, py); S.fx.add('rain', q.x, q.d);
     }
     if (S.mode === 'retrieve' && S.lure && S.lure.depth < 0.5) {
       const L = S.lure, moving = S.frame - (L.movedAt || -99) < 20;
@@ -459,10 +465,10 @@ export const fishingScreen = {
       updateWork();
       if (S.fast) { step = 0.9; S.idle = 0; if (S.frame % 6 === 0) play('reel'); }
       else {
-        if (input.pressed.A || input.pointer?.tap) { pulse(); step += 1.3; S.idle = 0; play('reel'); }
+        if (input.pressed.A || input.pointer?.tap) { pulse(); step += 0.7; S.idle = 0; play('reel'); }
         else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
         if (input.down.A) {
-          step += 0.13; L.depth += (lure.depth - L.depth) * 0.03;
+          step += 0.075; L.depth += (lure.depth - L.depth) * 0.03;
           if (S.rodX && !L.onLand) { L.x = Math.max(-halfWidth(L.d), Math.min(halfWidth(L.d), L.x + S.rodX * 0.32)); L.vx = S.rodX; }   // A/D drag it sideways
         }
         // good work draws in nearby fish over time (not only on the splash)
@@ -486,16 +492,17 @@ export const fishingScreen = {
     // camera: follow the lure / fish once it is past the panel
     const aimPt = S.mode === 'aim' ? { x: Math.sin(S.aim) * (40 + 70 * Math.max(S.power, 0.5)), d: Math.cos(S.aim) * (40 + 70 * Math.max(S.power, 0.5)) } : null;
     const T = S.mode === 'fight' && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || (!tall() && aimPt);   // wide fields: look where you aim
-    const wantX = T ? Math.max(0, Math.min(Fw() - W, sceneX(T.x, T.d) - W / 2)) : baseX();
-    const wantY = T ? Math.max(0, Math.min(base(), sceneY(T.d) - U * 0.55)) : base();
+    const wantX = T ? Math.max(0, Math.min(Fw() - VW, sceneX(T.x, T.d) - VW / 2)) : baseX();
+    const wantY = T ? Math.max(0, Math.min(base(), sceneY(T.d) - VU * 0.55)) : base();
     S.camX += (wantX - S.camX) * 0.15; S.camY += (wantY - S.camY) * 0.15;
   },
   draw() {
     if (!S.sc) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return; }
     const b = base(), wind = WIND[state.weather] ?? 0.3;
     // upper view (follows the action) and player panel (fixed, scene bottom) — both animated
-    drawRows(S.sc, S.camX, S.camY, 0, U, S.frame, wind, W, 'under');      // water + bottom shadows; pads come after the fish
-    drawRows(S.sc, baseX(), b + U, U, PANEL, S.frame, wind);
+    ctx.save(); ctx.scale(Z, Z); ctx.imageSmoothingEnabled = Z < 1; ctx.imageSmoothingQuality = 'high';   // scene at zoom Z
+    drawRows(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'under');      // water + bottom shadows; pads come after the fish
+    drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
     const f = S.fish;
@@ -578,7 +585,7 @@ export const fishingScreen = {
         ctx.restore(); }
     };
     if (sunk) drawLureNow();
-    drawObjects(S.sc, S.camX, S.camY, 0, U, S.frame, wind, W, 'over');
+    drawObjects(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'over');
     // fish breaking the surface: above water and pads, under overhanging cover (fg)
     if (S.mode === 'fight' && S.F && S.F.surf) {
       const F = S.F, s = F.surf, fr = surfaceFrame(s, s.until);
@@ -594,9 +601,10 @@ export const fishingScreen = {
     }
     if (lureNow && !sunk) drawLureNow();
     // foreground overlay (branches, near reeds) sits in front of lure / fish
-    if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, U); drawFg(S.sc, baseX(), b + U, U, PANEL); }
+    if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, VU, VW); drawFg(S.sc, baseX(), b + VU, VU, VPANEL, VW); }
     // split line: drawn once the action has left the player panel
-    if (split()) { ctx.fillStyle = '#000'; ctx.fillRect(0, U - 1, W, 3); }
+    if (split()) { ctx.fillStyle = '#000'; ctx.fillRect(0, VU - 1, VW, 3); }
+    ctx.restore();
     // angler at 2× in the panel (rod under torso, head on top)
     ctx.save(); ctx.scale(2, 2);
     drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);

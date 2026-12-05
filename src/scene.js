@@ -182,7 +182,7 @@ export function poke(sc, x, y, strength = 3) {
 }
 export function stepObjects(sc) { for (const o of sc.objects) { o.kv += -o.kick * 0.08; o.kv *= 0.9; o.kick += o.kv * 0.1; } }
 
-export function drawFg(sc, srcX, srcY, dstY, h) { if (sc.fg) ctx.drawImage(sc.fg, Math.round(srcX), Math.round(srcY), W, h, 0, dstY, W, h); }
+export function drawFg(sc, srcX, srcY, dstY, h, vw = W) { if (sc.fg) ctx.drawImage(sc.fg, Math.round(srcX), Math.round(srcY), vw, h, 0, dstY, vw, h); }
 
 // 0..1 shade at a scene pixel: alpha of any shadow layer covering it (read once per layer, cached on the object)
 export function shadeAt(sc, x, y) {
