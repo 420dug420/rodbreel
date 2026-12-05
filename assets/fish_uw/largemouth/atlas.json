@@ -1,0 +1,987 @@
+{
+  "species": "largemouth_bass",
+  "builds": {
+    "standard": {
+      "underwater_cell": [
+        64,
+        64
+      ],
+      "underwater_head": [
+        32,
+        32
+      ],
+      "master_cell": [
+        256,
+        256
+      ],
+      "master_head": [
+        128,
+        128
+      ],
+      "underwater": {
+        "cruise": {
+          "native": "standard/cruise.png",
+          "master": "standard/cruise-master.png",
+          "ms": [
+            100,
+            100,
+            100,
+            100
+          ],
+          "loop": true
+        },
+        "turn_left": {
+          "native": "standard/turn_left.png",
+          "master": "standard/turn_left-master.png",
+          "ms": [
+            60,
+            60,
+            60,
+            90,
+            60,
+            60,
+            60,
+            90
+          ],
+          "loop": false
+        },
+        "turn_right": {
+          "native": "standard/turn_right.png",
+          "master": "standard/turn_right-master.png",
+          "ms": [
+            60,
+            60,
+            60,
+            90,
+            60,
+            60,
+            60,
+            90
+          ],
+          "loop": false
+        }
+      },
+      "surface": {
+        "body": "standard/body.png",
+        "shadow": "standard/shadow.png",
+        "splash": "standard/splash.png",
+        "frames": {
+          "jump": [
+            {
+              "mouth_px": [
+                39,
+                65
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                42,
+                54
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                45,
+                42
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                49,
+                28
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                55,
+                20
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                62,
+                23
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                67,
+                35
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                71,
+                52
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                73,
+                69
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                73,
+                87
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                73,
+                118
+              ],
+              "mouth_above_surface": false
+            }
+          ],
+          "head_shake": [
+            {
+              "mouth_px": [
+                61,
+                47
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                57,
+                45
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                52,
+                46
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                57,
+                48
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                48
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                46
+              ],
+              "mouth_above_surface": true
+            }
+          ],
+          "surface_roll": [
+            {
+              "mouth_px": [
+                54,
+                58
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                56,
+                51
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                58,
+                46
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                60,
+                45
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                61,
+                49
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                62,
+                55
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                63,
+                65
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                64,
+                88
+              ],
+              "mouth_above_surface": false
+            }
+          ],
+          "tail_slap": [
+            {
+              "mouth_px": [
+                60,
+                51
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                47
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                66,
+                55
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                65,
+                66
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                73
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                85
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                94
+              ],
+              "mouth_above_surface": false
+            }
+          ]
+        }
+      }
+    },
+    "heavy": {
+      "underwater_cell": [
+        76,
+        76
+      ],
+      "underwater_head": [
+        38,
+        38
+      ],
+      "master_cell": [
+        256,
+        256
+      ],
+      "master_head": [
+        128,
+        128
+      ],
+      "underwater": {
+        "cruise": {
+          "native": "heavy/cruise.png",
+          "master": "heavy/cruise-master.png",
+          "ms": [
+            100,
+            100,
+            100,
+            100
+          ],
+          "loop": true
+        },
+        "turn_left": {
+          "native": "heavy/turn_left.png",
+          "master": "heavy/turn_left-master.png",
+          "ms": [
+            60,
+            60,
+            60,
+            90,
+            60,
+            60,
+            60,
+            90
+          ],
+          "loop": false
+        },
+        "turn_right": {
+          "native": "heavy/turn_right.png",
+          "master": "heavy/turn_right-master.png",
+          "ms": [
+            60,
+            60,
+            60,
+            90,
+            60,
+            60,
+            60,
+            90
+          ],
+          "loop": false
+        }
+      },
+      "surface": {
+        "body": "heavy/body.png",
+        "shadow": "heavy/shadow.png",
+        "splash": "heavy/splash.png",
+        "frames": {
+          "jump": [
+            {
+              "mouth_px": [
+                39,
+                65
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                42,
+                54
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                45,
+                42
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                49,
+                28
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                55,
+                20
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                62,
+                23
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                67,
+                35
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                71,
+                52
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                73,
+                69
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                73,
+                87
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                73,
+                118
+              ],
+              "mouth_above_surface": false
+            }
+          ],
+          "head_shake": [
+            {
+              "mouth_px": [
+                61,
+                47
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                57,
+                45
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                52,
+                46
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                57,
+                48
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                48
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                46
+              ],
+              "mouth_above_surface": true
+            }
+          ],
+          "surface_roll": [
+            {
+              "mouth_px": [
+                54,
+                58
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                56,
+                51
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                58,
+                46
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                60,
+                45
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                61,
+                49
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                62,
+                55
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                63,
+                65
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                64,
+                88
+              ],
+              "mouth_above_surface": false
+            }
+          ],
+          "tail_slap": [
+            {
+              "mouth_px": [
+                60,
+                51
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                47
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                66,
+                55
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                65,
+                66
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                73
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                85
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                94
+              ],
+              "mouth_above_surface": false
+            }
+          ]
+        }
+      }
+    },
+    "trophy": {
+      "underwater_cell": [
+        88,
+        88
+      ],
+      "underwater_head": [
+        44,
+        44
+      ],
+      "master_cell": [
+        256,
+        256
+      ],
+      "master_head": [
+        128,
+        128
+      ],
+      "underwater": {
+        "cruise": {
+          "native": "trophy/cruise.png",
+          "master": "trophy/cruise-master.png",
+          "ms": [
+            100,
+            100,
+            100,
+            100
+          ],
+          "loop": true
+        },
+        "turn_left": {
+          "native": "trophy/turn_left.png",
+          "master": "trophy/turn_left-master.png",
+          "ms": [
+            60,
+            60,
+            60,
+            90,
+            60,
+            60,
+            60,
+            90
+          ],
+          "loop": false
+        },
+        "turn_right": {
+          "native": "trophy/turn_right.png",
+          "master": "trophy/turn_right-master.png",
+          "ms": [
+            60,
+            60,
+            60,
+            90,
+            60,
+            60,
+            60,
+            90
+          ],
+          "loop": false
+        }
+      },
+      "surface": {
+        "body": "trophy/body.png",
+        "shadow": "trophy/shadow.png",
+        "splash": "trophy/splash.png",
+        "frames": {
+          "jump": [
+            {
+              "mouth_px": [
+                39,
+                65
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                42,
+                54
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                45,
+                42
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                49,
+                28
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                55,
+                20
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                62,
+                23
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                67,
+                35
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                71,
+                52
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                73,
+                69
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                73,
+                87
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                73,
+                118
+              ],
+              "mouth_above_surface": false
+            }
+          ],
+          "head_shake": [
+            {
+              "mouth_px": [
+                61,
+                47
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                57,
+                45
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                52,
+                46
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                57,
+                48
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                48
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                46
+              ],
+              "mouth_above_surface": true
+            }
+          ],
+          "surface_roll": [
+            {
+              "mouth_px": [
+                54,
+                58
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                56,
+                51
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                58,
+                46
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                60,
+                45
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                61,
+                49
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                62,
+                55
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                63,
+                65
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                64,
+                88
+              ],
+              "mouth_above_surface": false
+            }
+          ],
+          "tail_slap": [
+            {
+              "mouth_px": [
+                60,
+                51
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                64,
+                47
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                66,
+                55
+              ],
+              "mouth_above_surface": true
+            },
+            {
+              "mouth_px": [
+                65,
+                66
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                73
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                85
+              ],
+              "mouth_above_surface": false
+            },
+            {
+              "mouth_px": [
+                65,
+                94
+              ],
+              "mouth_above_surface": false
+            }
+          ]
+        }
+      }
+    }
+  },
+  "surface_clips": {
+    "jump": {
+      "row": 0,
+      "frame_ms": [
+        55,
+        65,
+        75,
+        80,
+        90,
+        90,
+        75,
+        65,
+        65,
+        70,
+        100
+      ],
+      "loop": false,
+      "events": {
+        "1": "breach",
+        "8": "reentry"
+      }
+    },
+    "head_shake": {
+      "row": 1,
+      "frame_ms": [
+        65,
+        55,
+        60,
+        55,
+        65,
+        60
+      ],
+      "loop": true,
+      "events": {}
+    },
+    "surface_roll": {
+      "row": 2,
+      "frame_ms": [
+        85,
+        75,
+        90,
+        85,
+        75,
+        80,
+        80,
+        90
+      ],
+      "loop": false,
+      "events": {}
+    },
+    "tail_slap": {
+      "row": 3,
+      "frame_ms": [
+        65,
+        60,
+        75,
+        75,
+        65,
+        55,
+        110
+      ],
+      "loop": false,
+      "events": {
+        "5": "tail_impact"
+      }
+    }
+  },
+  "depth": {
+    "mix_method": "sample 00-water.png and blend each opaque fish colour toward that RGB",
+    "water_mix_shallow": 0.24,
+    "water_mix_deep": 0.78,
+    "opacity_shallow": 0.87,
+    "opacity_deep": 0.55
+  },
+  "surface_cell_px": [
+    96,
+    80
+  ],
+  "surface_water_anchor_px": [
+    48,
+    62
+  ]
+}

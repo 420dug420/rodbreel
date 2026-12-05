@@ -5,10 +5,14 @@ import { ctx, getImage } from './engine.js';
 let ATLAS = null;
 export async function loadSurfaceAtlas() {
   try { const r = await fetch('assets/surface/atlas.json'); if (r.ok) ATLAS = await r.json(); } catch {}
+  // largemouth builds (Largemouth-Complete-Animations): same 96×80 cells and frames, sized 30/36/41 underwater
+  if (ATLAS && ATLAS.species.largemouth_bass) for (const [b, len] of [['standard', 40], ['heavy', 48], ['trophy', 55]])
+    ATLAS.species['largemouth_' + b] = { ...ATLAS.species.largemouth_bass, profile_length_px: len, body: `largemouth_${b}/body.png`, shadow: `largemouth_${b}/shadow.png`, splash: `largemouth_${b}/splash.png` };
   return ATLAS;
 }
 loadSurfaceAtlas();
 const fileId = id => id === 'channel_catfish' ? 'catfish' : id;
+export const SURF_BUILD_ART = ['standard', 'heavy', 'trophy'].flatMap(b => ['body', 'shadow', 'splash'].map(p => `surface/largemouth_${b}/${p}`));
 export const surfaceReady = id => !!(ATLAS && ATLAS.species[fileId(id)] && getImage(`surface/${fileId(id)}/body`));
 export const CLIPS = ['jump', 'head_shake', 'surface_roll', 'tail_slap'];
 

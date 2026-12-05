@@ -1,0 +1,143 @@
+{
+  "talk": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      160,
+      150
+    ],
+    "loop": true
+  },
+  "point": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      350,
+      350
+    ],
+    "loop": false
+  },
+  "happy": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      350,
+      350
+    ],
+    "loop": true
+  },
+  "mad": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      350,
+      350
+    ],
+    "loop": true
+  },
+  "sad": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      350,
+      350
+    ],
+    "loop": true
+  },
+  "walk_right": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      120,
+      120,
+      120,
+      120
+    ],
+    "loop": true
+  },
+  "walk_left": {
+    "cell": [
+      64,
+      72
+    ],
+    "anchor": [
+      32,
+      70
+    ],
+    "ms": [
+      120,
+      120,
+      120,
+      120
+    ],
+    "loop": true
+  },
+  "portraits": {
+    "cell": [
+      64,
+      64
+    ],
+    "columns": [
+      "neutral",
+      "talk",
+      "happy",
+      "sad",
+      "mad"
+    ],
+    "talk_loop": [
+      0,
+      1
+    ],
+    "ms": [
+      160,
+      150
+    ]
+  },
+  "emotes": {
+    "cell": [
+      16,
+      16
+    ],
+    "columns": [
+      "sparkle",
+      "anger",
+      "teardrop"
+    ]
+  }
+}

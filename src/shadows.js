@@ -76,11 +76,13 @@ const TONES = { deep: ['#5f8088', '#86a8ae'], hooked: ['#9cc060', '#d8f098'] }; 
 const BEND = [0, 0.35, 0.9, 2.7, 5.6];                                                // total bend, radians
 
 // fish length in scene px: big, readable shadows (a 3 lb bass is about a fifth of the view wide, as in the original)
-export function streakLen(lb, scale = 1) { return Math.round(Math.min(120, Math.max(70, 70 + lb * 7)) * scale); }
+export function streakLen(lb, scale = 1) { return Math.round(Math.min(150, Math.max(48, 42 + lb * 9)) * scale); }
+// girth: small fish are slim, big ones fat (width relative to the art's proportions)
+export function girthFor(lb) { return Math.round(Math.min(1.55, Math.max(0.78, 0.78 + lb * 0.07)) * 10) / 10; }
 
 // returns { c, hx, hy }: canvas plus the head's pixel position in it
-export function streak(pose, side, angle, len, tone = 'hooked', sp = null, water = null) {
-  if (sp != null && water) { const m = maskStreak(sp, pose, side, angle, len, water); if (m) return m; }
+export function streak(pose, side, angle, len, tone = 'hooked', sp = null, water = null, girth = 1) {
+  if (sp != null && water) { const m = maskStreak(sp, pose, side, angle, len, water, girth); if (m) return m; }
   const step = ((Math.round(angle / (Math.PI * 2 / STEPS)) % STEPS) + STEPS) % STEPS;
   len = Math.max(10, Math.round(len)); side = side < 0 ? -1 : 1;
   const key = `streak|${pose}|${side}|${step}|${len}|${tone}`;
@@ -121,16 +123,16 @@ function pixels(img) {
   const c = canvas(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   p = { w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data }; sheetPx.set(img, p); return p;
 }
-function shape(sheet, pose, side, step, len) {
-  const key = `${sheet.src}|${pose}|${side}|${step}|${len}`; let s = geo.get(key); if (s) return s;
-  const P = pixels(sheet), k = len / 120, S = Math.ceil(256 * k) + 2, out = new Uint8Array(S * S);
+function shape(sheet, pose, side, step, len, girth = 1) {
+  const key = `${sheet.src}|${pose}|${side}|${step}|${len}|${girth}`; let s = geo.get(key); if (s) return s;
+  const P = pixels(sheet), k = len / 120, S = Math.ceil(256 * k * Math.max(1, girth)) + 2, out = new Uint8Array(S * S);
   const a = step * Math.PI * 2 / STEPS, ca = Math.cos(a), sa = Math.sin(a), half = S / 2, fx0 = pose * 256;
   for (let oy = 0; oy < S; oy++) for (let ox = 0; ox < S; ox++) {
     let hit = 0, core = 0;
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {          // 2×2 supersample, then threshold → hard edge
       const dx = ox + 0.25 + i * 0.5 - half, dy = oy + 0.25 + j * 0.5 - half;
       const rx = (dx * ca + dy * sa) / k, ry = (-dx * sa + dy * ca) / k;   // undo rotation, then scale
-      const sx = Math.floor(128 + rx * side), sy = Math.floor(128 + ry);  // undo mirror; frame centre = head
+      const sx = Math.floor(128 + rx / girth * side), sy = Math.floor(128 + ry);  // undo mirror + girth (wider or slimmer); frame centre = head
       if (sx < 0 || sy < 0 || sx > 255 || sy > 255) continue;
       const o = (sy * P.w + fx0 + sx) * 4; if (P.d[o + 3] < 128) continue;
       hit++; if (P.d[o] >= 212) core++;
@@ -139,14 +141,14 @@ function shape(sheet, pose, side, step, len) {
   }
   s = { S, m: out }; if (geo.size > 1500) geo.clear(); geo.set(key, s); return s;
 }
-export function maskStreak(sp, pose, side, angle, len, water) {
+export function maskStreak(sp, pose, side, angle, len, water, girth = 1) {
   const id = SPECIES[sp].id;   // v2: one sheet per species (catfish file is named 'catfish'), group sheet as fallback
   const sheet = getImage(`shadows/species/${id === 'channel_catfish' ? 'catfish' : id}`) || getImage(`shadows/${BODY[id] || 'bass'}`); if (!sheet) return null;
   const step = ((Math.round(angle / (Math.PI * 2 / STEPS)) % STEPS) + STEPS) % STEPS;
   len = Math.max(12, Math.round(len / 2) * 2); side = side < 0 ? -1 : 1;
-  const w = water.map(v => v & 0xF0), key = `${sheet.src}|${pose}|${side}|${step}|${len}|${w}`;
+  const w = water.map(v => v & 0xF0), key = `${sheet.src}|${pose}|${side}|${step}|${len}|${girth}|${w}`;
   let t = tinted.get(key); if (t) return t;
-  const { S, m } = shape(sheet, pose, side, step, len);
+  const { S, m } = shape(sheet, pose, side, step, len, girth);
   const body = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.6)), core = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.85));   // pale, glowing body
   const img = new ImageData(S, S), px = img.data;
   for (let i = 0; i < m.length; i++) if (m[i]) { const c = m[i] === 2 ? core : body, o = i * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255; }

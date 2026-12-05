@@ -1,5 +1,7 @@
 import { go, run, loadImages, loadFonts } from './engine.js';
 import { WEIGH_ART, loadWeighLayout } from './weighart.js';
+import { UW_ART } from './uwfish.js';
+import { SURF_BUILD_ART } from './surfacefish.js';
 import { state } from './state.js';
 import { discordIdentity } from './discord.js';
 import { pendingWeighIn, myCatches } from './net/net.js';
@@ -23,6 +25,7 @@ window.screens = { boot: bootScreen, records: recordsScreen, title: titleScreen,
 window.__tid = () => state.tid;
 window.__lakeImg = () => lake.img;
 const ART = [
+  ...UW_ART, ...SURF_BUILD_ART, 'guide/portraits', 'guide/emotes',
   'startup/boot-fade-frames', 'startup/marina', 'startup/menu-overlay', 'startup/cursor',
   ...WEIGH_ART,
   ...[0, 1, 2, 3, 4, 5].map(i => `scenes/placeholder_${i}`), ...LAKES.lake_01.spots.map(s => `scenes/${s.id}`), 'scenes/open_water', 'ui/title',
