@@ -1,8 +1,8 @@
 // Daily seed: one number per tournament fixes, for every player, each spot's scene variant, the weather (and whether it
 // changes during the day), the fish living at each spot, and where the day's monster is.
 // Caught fish leave their slot for a while; a new one (next generation of that slot) moves in after REFILL_MS.
-import { rng, hashStr, SPECIES, SPECIES_INDEX, rollWeight, spotWeights } from './rules.js';
-import { LAKES, CLASS_ODDS } from './lakes.js';
+import { rng, hashStr, SPECIES, SPECIES_INDEX } from './rules.js';
+import { LAKES } from './lakes.js';
 
 export const REFILL_MS = 20 * 60000;
 export const seedFor = tid => hashStr('tournament:' + tid);
@@ -23,8 +23,31 @@ export function weatherAt(tid, hour) { const p = weatherPlan(tid); return p.chan
 // how weather moves fish (bite chance multiplier): overcast / drizzle best, bright sun worst
 export const WEATHER_BITE = { 1: 0.8, 2: 1.15, 3: 1.25, 4: 1.1, 7: 1.0 };
 
-// how many fish live at a spot (open water fewer)
-export const slotsFor = spot => Math.max(3, Math.round(3 + (spot.chance || 0.3) * 6));
+// ROM fish (handoff 4): each spot gets one of Bassin's lake-0 zone pools per day; a fish takes a random slot of
+// the pool. Pool byte = size class << 4 | type. Size class 0-7 → weight range below (add rows for bigger fish later);
+// type 0-3 → speed (2:3:4:5) and fight strength (0-1 strong, 2-3 weak). Hidden from the player.
+export const ROM_POOLS = [
+  [0x00, 0x00, 0x10, 0x10, 0x62, 0x62, 0x51, 0x51, 0x30, 0x30],
+  [0x00, 0x00, 0x00, 0x10, 0x10, 0x10, 0x30, 0x30, 0x30, 0x30],
+  [0x00, 0x10, 0x62, 0x62, 0x62, 0x62, 0x62, 0x30, 0x30, 0x30],
+  [0x00, 0x10, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x52],
+  [0x01, 0x01, 0x01, 0x11, 0x11, 0x11, 0x51, 0x51, 0x52, 0x52],
+  [0x62, 0x62, 0x62, 0x62, 0x51, 0x51, 0x52, 0x30, 0x30, 0x30],
+  [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x10, 0x10, 0x10],
+];
+export const SIZE_LB = [[0.5, 1.5], [1.5, 2.5], [2.5, 3.5], [3.5, 5], [5, 6.5], [6.5, 8], [8, 10], [10, 14]];
+export const HUGE_ODDS = 1 / 200;          // any fish can be size class 7 (huge)
+export const BIG_SIZE = 5;                 // 6.5 lb+: usually a home of its own
+export const zoneFor = (tid, spotId) => Math.floor(R(tid, 'zone', spotId)() * ROM_POOLS.length);   // random pool per spot per day
+// how many fish live at a spot today: 1-5 (tid optional for old callers: then 3)
+export const slotsFor = (spot, tid) => tid ? 1 + Math.floor(R(tid, 'count', spot.id)() * 5) : 3;
+// shared home areas at a spot today: 1-5; big fish mostly get their own (home id 100 + slot)
+export const homesFor = (tid, spotId) => 1 + Math.floor(R(tid, 'homes', spotId)() * 5);
+function homeOf(tid, spotId, slot, size) {
+  const r = R(tid, 'home', spotId, slot);
+  if (size >= BIG_SIZE && r() < 0.8) return 100 + slot;
+  return Math.floor(r() * homesFor(tid, spotId));
+}
 
 // the day's monster: one spot, slot 0, first generation only
 export function monsterSpot(tid, lakeId) { const s = LAKES[lakeId].spots; return s[Math.floor(R(tid, 'monster')() * s.length)].id; }
@@ -32,19 +55,18 @@ export function monsterSpot(tid, lakeId) { const s = LAKES[lakeId].spots; return
 // the fish in one slot (deterministic). gen = how many times this slot has been fished out today.
 export function slotFish(tid, lakeId, spot, slot, gen) {
   if (!spot) return null; const spotId = spot.id;
-  const r = R(tid, 'fish', spotId, slot, gen);
-  const opts = spotWeights(spot).map(([id, w]) => [SPECIES_INDEX[id], w]);
-  if (!opts.length) return null;
-  let x = r() * opts.reduce((s, o) => s + o[1], 0), sp = opts[0][0];
-  for (const [i, w] of opts) if ((x -= w) < 0) { sp = i; break; }
-  const odds = CLASS_ODDS[LAKES[lakeId].tier], c = r(); let cls = c < odds[0] ? 0 : c < odds[0] + odds[1] ? 1 : 2;
-  let lb = rollWeight(sp, cls, r), monster = false;
-  if (slot === 0 && gen === 0 && monsterSpot(tid, lakeId) === spotId) {   // always a bass (only bass score), well past its trophy range
-    const bass = opts.filter(([i]) => /_bass$/.test(SPECIES[i].id) && SPECIES[i].id !== 'rock_bass').sort((a, b) => b[1] - a[1]);
-    sp = bass.length ? bass[0][0] : SPECIES_INDEX.largemouth_bass; cls = 2;
-    const top = SPECIES[sp].classes[2][1]; lb = Math.round(top * (1.35 + r() * 0.55) * 10) / 10; monster = true;
+  const r = R(tid, 'fish', spotId, slot, gen), sp = SPECIES_INDEX.largemouth_bass;   // ROM pools are bass
+  const pool = ROM_POOLS[zoneFor(tid, spotId)], b = pool[Math.floor(r() * pool.length)];
+  let size = b >> 4; const type = b & 15;
+  if (r() < HUGE_ODDS) size = 7;
+  const [lo, hi] = SIZE_LB[size];
+  let lb = Math.round((lo + r() * (hi - lo)) * 10) / 10, monster = false;
+  if (slot === 0 && gen === 0 && monsterSpot(tid, lakeId) === spotId) {   // the day's monster: well past the trophy range
+    const top = SPECIES[sp].classes[2][1]; lb = Math.round(top * (1.35 + r() * 0.55) * 10) / 10; size = 7; monster = true;
   }
-  return { id: `${spotId}#${slot}#${gen}`, slot, gen, sp, cls, lb, stamina: Math.round(lb * 5), monster };
+  const cls = size >= 6 ? 2 : size >= 4 ? 1 : 0;                         // old 3-class scale, kept for the server rows
+  const stamina = Math.round(lb * 5 * (type < 2 ? 1.25 : 0.8));          // ROM strength 10 (types 0-1) vs 5 (2-3)
+  return { id: `${spotId}#${slot}#${gen}`, slot, gen, sp, cls, size, type, lb, stamina, monster, home: monster ? 100 + slot : homeOf(tid, spotId, slot, size) };
 }
 
 // caught-slot bookkeeping (this browser; a server version would share it between players)
@@ -58,7 +80,7 @@ export function markCaught(tid, spotId, slot) {
 export function spotFishNow(tid, lakeId, spot, now = Date.now()) {
   if (!spot) return []; const spotId = spot.id;
   const m = caughtMap(tid), out = [];
-  for (let s = 0; s < slotsFor(spot); s++) {
+  for (let s = 0; s < slotsFor(spot, tid); s++) {
     const e = m[`${spotId}#${s}`];
     if (e && now - e.at < REFILL_MS) continue;
     const f = slotFish(tid, lakeId, spot, s, e ? e.gen : 0); if (f) out.push(f);
