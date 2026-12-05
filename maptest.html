@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Lake 01 Whole Map Test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05080c; color: #d8e4f0; font: 13px/1.4 ui-monospace, Consolas, monospace; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  canvas { display: block; }
+  #hud { width: 230px; align-self: flex-start; margin-top: 16px; }
+  #hud b { color: #f0d060; font-weight: normal; }
+  #hud .k { color: #8fb0d0; }
+  #hud .row { margin: 2px 0; }
+  #msg { color: #ffb060; min-height: 2.8em; margin-top: 10px; }
+  @media (max-width: 700px) { body { flex-direction: column; } #hud { width: auto; margin: 6px; } }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud">
+  <div class="row"><b>LAKE 01: WHOLE MAP TEST</b></div>
+  <div class="row" id="spot">Spot: open water</div>
+  <div class="row" id="pos">x 0  y 0</div>
+  <div class="row" id="spd">speed 0.0</div>
+  <div id="msg">Loading map…</div>
+  <div class="row k">W / ↑ throttle · S / ↓ brake</div>
+  <div class="row k">A D / ← → steer</div>
+  <div class="row k">Shift: 4× speed (test only)</div>
+  <div class="row k">Space: fish this spot</div>
+  <div class="row k">L: spot labels on/off</div>
+  <div class="row k">Esc: back to the game</div>
+</div>
+<script type="module">
+import { LAKE_01 as LK } from './src/shared/lake_01.js';
+{
+  const cv = document.getElementById('map'), g = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('missing ' + src)); i.src = src; });
+  const keys = new Set(), hits = new Set();     // hits: pressed since last frame (taps shorter than a frame still count)
+  addEventListener('keydown', e => { keys.add(e.code); if (!e.repeat) hits.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); });
+  addEventListener('keyup', e => keys.delete(e.code));
+  const down = (...c) => c.some(k => keys.has(k));
+
+  let map, over, boat, boatRun, mask, scale = 1, labels = true;
+  // boat centre allowed where the boat mask is white (same rule as the game's lake screen)
+  function maskData(img) {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, img.width, img.height).data, out = new Uint8Array(img.width * img.height);
+    for (let i = 0; i < out.length; i++) out[i] = d[i * 4] > 127 ? 1 : 0;
+    return { w: img.width, h: img.height, d: out };
+  }
+  const boatOk = (x, y) => { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < mask.w && y < mask.h && mask.d[y * mask.w + x] === 1; };
+
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('maptest.boat')); } catch {}
+  const b = saved || { x: LK.spawn[0], y: LK.spawn[1], a: Math.PI / 2, v: 0 };
+
+  function fit() {
+    const hudW = innerWidth > 700 ? 262 : 0, availW = innerWidth - hudW - 24, availH = innerHeight - (innerWidth > 700 ? 24 : 150);
+    scale = Math.min(availW / LK.size[0], availH / LK.size[1]);
+    const dpr = devicePixelRatio || 1;
+    cv.style.width = Math.round(LK.size[0] * scale) + 'px'; cv.style.height = Math.round(LK.size[1] * scale) + 'px';
+    cv.width = Math.round(LK.size[0] * scale * dpr); cv.height = Math.round(LK.size[1] * scale * dpr);
+    g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  }
+  addEventListener('resize', fit);
+
+  const spotAt = (x, y) => LK.spots.find(s => ((x - s.cx) / s.rx) ** 2 + ((y - s.cy) / s.ry) ** 2 <= 1) || null;
+
+  function step() {
+    const turbo = down('ShiftLeft', 'ShiftRight') ? 4 : 1;
+    const turn = (down('KeyA', 'ArrowLeft') ? -1 : 0) + (down('KeyD', 'ArrowRight') ? 1 : 0);
+    b.a += turn * 0.04 * Math.min(1, 0.25 + Math.abs(b.v) / 1.5);
+    if (down('KeyW', 'ArrowUp')) b.v = Math.min(2.0, b.v + 0.035);
+    else if (down('KeyS', 'ArrowDown')) b.v = Math.max(-0.6, b.v - 0.06);
+    else b.v *= 0.985;
+    for (let i = 0; i < turbo; i++) {                       // turbo = several normal steps, so walls still stop it
+      const nx = b.x + Math.cos(b.a) * b.v, ny = b.y + Math.sin(b.a) * b.v;
+      if (boatOk(nx, ny)) { b.x = nx; b.y = ny; } else { b.v *= -0.25; break; }
+    }
+    if (Math.abs(b.v) < 0.02) b.v = 0;
+  }
+
+  function draw() {
+    g.drawImage(map, 0, 0);
+    // boat at map scale, under trees / bridges like the game
+    const img = b.v > 0.5 ? boatRun : boat;
+    g.save(); g.translate(b.x, b.y); g.rotate(b.a + Math.PI / 2); g.drawImage(img, -img.width / 2, -img.height / 2); g.restore();
+    if (over) g.drawImage(over, 0, 0);
+    // markers on top of everything: spot rings + names, marina slip, a ring to find the boat
+    const here = spotAt(b.x, b.y);
+    for (const s of LK.spots) {
+      g.beginPath(); g.ellipse(s.cx, s.cy, s.rx, s.ry, 0, 0, Math.PI * 2);
+      g.lineWidth = 3 / scale; g.strokeStyle = s === here ? '#ffe060' : 'rgba(255,224,96,0.6)'; g.stroke();
+      if (s === here) { g.fillStyle = 'rgba(255,224,96,0.15)'; g.fill(); }
+      if (labels) {
+        const fs = 12 / scale, pad = 3 / scale; g.font = `${fs}px ui-monospace, Consolas, monospace`;
+        const t = s.name, w = g.measureText(t).width;
+        const x = Math.max(pad, Math.min(LK.size[0] - w - pad, s.cx - w / 2)), y = Math.max(fs + pad, s.cy - s.ry - 4 / scale);
+        g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(x - pad, y - fs, w + pad * 2, fs + pad * 1.5);
+        g.fillStyle = '#ffe9a0'; g.fillText(t, x, y);
+      }
+    }
+    const r = LK.ret; g.lineWidth = 2 / scale; g.strokeStyle = '#60d0ff'; g.strokeRect(r[0], r[1], r[2], r[3]);
+    g.beginPath(); g.arc(b.x, b.y, 14 / scale, 0, Math.PI * 2); g.lineWidth = 2 / scale; g.strokeStyle = '#ff4040'; g.stroke();
+    $('spot').textContent = 'Spot: ' + (here ? here.name + ' (' + here.habitat + ')' : 'open water');
+    $('pos').textContent = `x ${b.x | 0}  y ${b.y | 0}`;
+    $('spd').textContent = `speed ${b.v.toFixed(2)}`;
+  }
+
+  let last = performance.now(), acc = 0;
+  function loop(t) {
+    acc += Math.min(250, t - last); last = t;
+    while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; }
+    if (hits.has('KeyL')) labels = !labels;
+    if (hits.has('Space')) {
+      const s = spotAt(b.x, b.y);
+      try { sessionStorage.setItem('maptest.boat', JSON.stringify({ ...b, v: 0 })); } catch {}
+      location.href = 'index.html#fish-' + (s ? s.id : 'open_water');
+      return;
+    }
+    if (hits.has('Escape')) { location.href = 'index.html'; return; }
+    hits.clear(); draw(); requestAnimationFrame(loop);
+  }
+
+  (async () => {
+    try {
+      [map, over, boat, boatRun] = await Promise.all(['assets/lakes/lake_01/map.png', 'assets/lakes/lake_01/over.png', 'assets/boat/top.png', 'assets/boat/top_run.png'].map(load));
+      mask = maskData(await load('assets/lakes/lake_01/boatmask.png'));
+      fit(); $('msg').textContent = 'Drive anywhere. Space at a yellow ring opens that spot\'s fishing scene.';
+      requestAnimationFrame(t => { last = t; loop(t); });
+    } catch (e) { $('msg').textContent = e.message; }
+  })();
+}
+</script>
+</body>
+</html>

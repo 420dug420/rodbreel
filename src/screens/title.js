@@ -7,7 +7,7 @@ import { WEATHER } from '../shared/rules.js';
 import { drawFront } from '../players.js';
 
 const W = CONFIG.W, H = CONFIG.H;
-const ITEMS = ['FISH TODAY\'S TOURNAMENT', 'STANDINGS', 'EDIT ANGLER', 'TEST: SNES LAKE', 'TEST: LILY POCKET', 'TEST: ROCK PILE'];
+const ITEMS = ['FISH TODAY\'S TOURNAMENT', 'STANDINGS', 'EDIT ANGLER', 'TEST: SNES LAKE', 'TEST: LILY POCKET', 'TEST: ROCK PILE', 'TEST: WHOLE MAP'];
 import { LAKES as _L } from '../shared/lakes.js';
 let sel = 0;
 
@@ -25,6 +25,7 @@ export const titleScreen = {
     if (sel === 3) go(window.screens.navtest, {}, { fade: true });
     if (sel === 4) go(window.screens.fishing, { spot: _L.lake_01.spots.find(s => s.habitat === 'pads'), tempF: 70, sceneKey: 'snes_lily' }, { fade: true });
     if (sel === 5) go(window.screens.fishing, { spot: _L.lake_01.spots.find(s => s.habitat === 'stone'), tempF: 70, sceneKey: 'snes_rocks' }, { fade: true });
+    if (sel === 6) location.href = 'maptest.html';
     if (sel === 2) go(window.screens.create, { id: state.profile.id, name: state.profile.name, look: state.profile.look, back: this });
   },
   draw() {

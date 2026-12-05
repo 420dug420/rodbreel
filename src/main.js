@@ -11,7 +11,7 @@ import { fishingScreen } from './screens/fishing.js';
 import { caughtScreen, tackleScreen, livewellScreen, weighinScreen } from './screens/menus.js';
 import { LURES } from './shared/tackle.js';
 import { SPECIES } from './shared/rules.js';
-import { LAKES } from './shared/lakes.js';
+import { LAKES, spotById } from './shared/lakes.js';
 import { loadPlayers, defaultLook } from './players.js';
 
 window.screens = { title: titleScreen, navtest: navTestScreen, create: createScreen, lake: lakeScreen, fishing: fishingScreen, caught: caughtScreen, tackle: tackleScreen, livewell: livewellScreen, weighin: weighinScreen };
@@ -35,6 +35,14 @@ const ART = [
 (async function boot() {
   await Promise.all([loadImages(ART), loadPlayers()]);
   const who = await discordIdentity();
+  // maptest.html → index.html#fish-<spot id>: straight into that spot's fishing scene (test profile if none yet)
+  const jump = /^#fish-([a-z0-9_]+)$/.exec(location.hash || '');
+  if (jump) {
+    if (!state.profile) state.saveProfile({ id: 'test', name: 'TEST', look: defaultLook(0) });
+    const spot = spotById('lake_01', jump[1]);
+    history.replaceState(null, '', location.pathname);
+    if (spot) { go(fishingScreen, { spot, tempF: 70 }, { fade: true }); run(); return; }
+  }
   if (!state.profile) { go(createScreen, who || {}); run(); return; }
   if (!state.profile.look) state.saveProfile({ ...state.profile, look: defaultLook(0) });   // profiles from before the roster
   if (who && state.profile.id !== who.id) state.saveProfile({ ...state.profile, id: who.id });
