@@ -80,6 +80,13 @@ const SPECIES = [
   { id: 'rock_bass',       name: 'ROCK BASS',       mult: 0,   classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] },
 ];
 const SPECIES_INDEX = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
+// Only species with a full art set (surface clips, shadows, catch portrait, weigh-in) are put in the water.
+// Add an id here when its art lands. Spots with none of these get largemouth.
+const FULL_ART = ['largemouth_bass'];
+const spotWeights = spot => {
+  const w = Object.entries(spot.weights || {}).filter(([id]) => FULL_ART.includes(id));
+  return w.length ? w : [['largemouth_bass', 1]];
+};
 const isBass = sp => /_bass$/.test(SPECIES[sp].id) && SPECIES[sp].id !== 'rock_bass';
 const scoreLb = c => Math.round(c.lb * SPECIES[c.sp].mult * 10) / 10;   // weight that counts
 
@@ -220,7 +227,7 @@ function rollCast({ lakeId, spotId, lureIdx, color, tempF, hour }, seed) {
   const act = activity(tempF);
   if (r() >= spot.chance * (0.75 + act / 140)) return null;            // 0.75× when dead cold, 1.25× at peak
   const st = spotType(spot), lure = LURES[lureIdx];
-  const opts = Object.entries(spot.weights).filter(([id]) => id in SPECIES_INDEX)
+  const opts = spotWeights(spot)
     .map(([id, w]) => [SPECIES_INDEX[id], w * (1 + (lure.species[id] || 0) / 40)]);
   const total = opts.reduce((s, o) => s + o[1], 0);
   let x = r() * total, sp = opts[0][0];
@@ -267,7 +274,7 @@ function monsterSpot(tid, lakeId) { const s = LAKES[lakeId].spots; return s[Math
 function slotFish(tid, lakeId, spot, slot, gen) {
   if (!spot) return null; const spotId = spot.id;
   const r = R(tid, 'fish', spotId, slot, gen);
-  const opts = Object.entries(spot.weights || {}).filter(([id]) => id in SPECIES_INDEX).map(([id, w]) => [SPECIES_INDEX[id], w]);
+  const opts = spotWeights(spot).map(([id, w]) => [SPECIES_INDEX[id], w]);
   if (!opts.length) return null;
   let x = r() * opts.reduce((s, o) => s + o[1], 0), sp = opts[0][0];
   for (const [i, w] of opts) if ((x -= w) < 0) { sp = i; break; }

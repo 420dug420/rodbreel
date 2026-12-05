@@ -214,13 +214,24 @@ function fishThink(f) {
   else if (f.att === 2 && dist < 14 && r() < 25 / 128) f.att = 3;          // strike roll (ROM action list odds)
 }
 
+// heading for drawing: follows the velocity, but holds the last one when the fish is nearly still (no spinning in place)
+function headingOf(f) {
+  const v = Math.hypot(f.vx, f.vd);
+  if (v > 0.02 || f.ang == null) { const a = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001)); f.ang = f.ang == null ? a : f.ang + Math.atan2(Math.sin(a - f.ang), Math.cos(a - f.ang)) * 0.25; }
+  return f.ang;
+}
 function updateFish() {
   const f = S.fish; if (!f) return;
   if (--f.t <= 0) { f.t = 50 + Math.floor(r() * 80); fishThink(f); if (f.att === 0) { f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
   const L = S.lure;
   if (f.att > 0 && L) {
+    // steer toward the lure (or a spot just behind it) instead of snapping: ease off near the target so it
+    // never overshoots and flips round, and turn gradually
     const sp = [0, 0.08, 0.2, 0.55][f.att], tx = L.x - f.x, td = L.d + (f.att === 2 ? 4 : 0) - f.d, m = Math.hypot(tx, td) || 1;
-    f.vx = tx / m * sp; f.vd = td / m * sp; f.depth += Math.sign(L.depth - f.depth) * 0.08;
+    const want = f.att === 3 ? sp : Math.min(sp, Math.max(0, m - 1.5) * 0.12);
+    const turn = f.att === 3 ? 0.3 : 0.06;
+    f.vx += (tx / m * want - f.vx) * turn; f.vd += (td / m * want - f.vd) * turn;
+    f.depth += Math.sign(L.depth - f.depth) * 0.08;
     if (f.att === 3 && m < 2 && S.mode === 'retrieve') { const bt = BITES[S.biteType = pickBite(S.enc.sp)]; S.mode = 'bite'; S.window = bt.window; S.hookHold = 0; say(bt.msg, 60); if (S.biteType !== 'tap') S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
   }
   f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
@@ -230,7 +241,7 @@ function updateFish() {
 // lure and scatter when it strikes, is pulled out, or a fight starts.
 function spawnDecoys(L, n, res) {
   S.decoys = [];
-  const sp = res ? res.sp : Math.floor(r() * SPECIES.length), lb0 = res ? res.lb : 1 + r() * 3;
+  const sp = res ? res.sp : 0, lb0 = res ? res.lb : 1 + r() * 3;   // largemouth (the only species with full art)
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, dist = 18 + r() * 20, d = Math.max(10, Math.min(MAXFT_() - 5, L.d + Math.cos(a) * dist));
     S.decoys.push({ sp, lb: Math.max(0.5, lb0 * (0.6 + r() * 0.6)), x: Math.max(-halfWidth(d), Math.min(halfWidth(d), L.x + Math.sin(a) * dist)), d,
@@ -508,7 +519,7 @@ export const fishingScreen = {
     const f = S.fish;
     for (const f of [...(S.decoys || []), ...(S.pop || [])]) {
       const p = toScreen(f.x, f.d); if (!p.vis) continue;
-      const ang = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001));
+      const ang = headingOf(f);
       if (!(--f.poseT > 0)) { f.pose = Math.hypot(f.vx, f.vd) > 0.05 ? (f.flee ? POSE.STRAIGHT : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = f.flee ? 8 : 16; f.water = waterAt(p.x, p.y); }
       const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d) * 0.8), 'deep', f.sp, f.water);
       ctx.save(); ctx.globalAlpha = FADE[f.att ? 1 : 0] * shadeMul(p) * (f.flee ? Math.max(0, 1 - f.flee / 90) : 1);
@@ -518,7 +529,7 @@ export const fishingScreen = {
     if (f && S.enc) {
       const p = toScreen(f.x, f.d);
       if (p.vis) {
-        const ang = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001));                   // head-up = 0, clockwise
+        const ang = headingOf(f);                                                  // head-up = 0, clockwise; held when nearly still
         if (ROMSHADOW) { const sil = silhouette(S.enc.sp, S.enc.lb, ang, persp(f.d)); ctx.drawImage(sil, Math.round(p.x - sil.width / 2), Math.round(p.y - sil.height / 2)); }
         else {
           const turn = f.prevAng == null ? 0 : Math.atan2(Math.sin(ang - f.prevAng), Math.cos(ang - f.prevAng));

@@ -1,6 +1,6 @@
 // Bite model (shape from the ROM, numbers ours) + the per-cast encounter roll from the art hand-off.
 // Pure functions, shared by client and worker.
-import { SPECIES, SPECIES_INDEX, rng, hashStr, rollWeight } from './rules.js';
+import { SPECIES, SPECIES_INDEX, rng, hashStr, rollWeight, spotWeights } from './rules.js';
 import { LURES, SPOTS } from './tackle.js';
 import { LAKES, CLASS_ODDS, spotById, spotType, spotLayer } from './lakes.js';
 
@@ -37,7 +37,7 @@ export function rollCast({ lakeId, spotId, lureIdx, color, tempF, hour }, seed) 
   const act = activity(tempF);
   if (r() >= spot.chance * (0.75 + act / 140)) return null;            // 0.75× when dead cold, 1.25× at peak
   const st = spotType(spot), lure = LURES[lureIdx];
-  const opts = Object.entries(spot.weights).filter(([id]) => id in SPECIES_INDEX)
+  const opts = spotWeights(spot)
     .map(([id, w]) => [SPECIES_INDEX[id], w * (1 + (lure.species[id] || 0) / 40)]);
   const total = opts.reduce((s, o) => s + o[1], 0);
   let x = r() * total, sp = opts[0][0];

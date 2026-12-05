@@ -67,6 +67,13 @@ export const SPECIES = [
   { id: 'rock_bass',       name: 'ROCK BASS',       mult: 0,   classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] },
 ];
 export const SPECIES_INDEX = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
+// Only species with a full art set (surface clips, shadows, catch portrait, weigh-in) are put in the water.
+// Add an id here when its art lands. Spots with none of these get largemouth.
+export const FULL_ART = ['largemouth_bass'];
+export const spotWeights = spot => {
+  const w = Object.entries(spot.weights || {}).filter(([id]) => FULL_ART.includes(id));
+  return w.length ? w : [['largemouth_bass', 1]];
+};
 export const isBass = sp => /_bass$/.test(SPECIES[sp].id) && SPECIES[sp].id !== 'rock_bass';
 export const scoreLb = c => Math.round(c.lb * SPECIES[c.sp].mult * 10) / 10;   // weight that counts
 

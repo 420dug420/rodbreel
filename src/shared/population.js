@@ -1,7 +1,7 @@
 // Daily seed: one number per tournament fixes, for every player, each spot's scene variant, the weather (and whether it
 // changes during the day), the fish living at each spot, and where the day's monster is.
 // Caught fish leave their slot for a while; a new one (next generation of that slot) moves in after REFILL_MS.
-import { rng, hashStr, SPECIES, SPECIES_INDEX, rollWeight } from './rules.js';
+import { rng, hashStr, SPECIES, SPECIES_INDEX, rollWeight, spotWeights } from './rules.js';
 import { LAKES, CLASS_ODDS } from './lakes.js';
 
 export const REFILL_MS = 20 * 60000;
@@ -33,7 +33,7 @@ export function monsterSpot(tid, lakeId) { const s = LAKES[lakeId].spots; return
 export function slotFish(tid, lakeId, spot, slot, gen) {
   if (!spot) return null; const spotId = spot.id;
   const r = R(tid, 'fish', spotId, slot, gen);
-  const opts = Object.entries(spot.weights || {}).filter(([id]) => id in SPECIES_INDEX).map(([id, w]) => [SPECIES_INDEX[id], w]);
+  const opts = spotWeights(spot).map(([id, w]) => [SPECIES_INDEX[id], w]);
   if (!opts.length) return null;
   let x = r() * opts.reduce((s, o) => s + o[1], 0), sp = opts[0][0];
   for (const [i, w] of opts) if ((x -= w) < 0) { sp = i; break; }
