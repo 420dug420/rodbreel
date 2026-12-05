@@ -20,6 +20,7 @@ const KEYMAP = {
 };
 export const input = { down: {}, pressed: {}, released: {}, pointer: null, frame: 0, textMode: false };
 addEventListener('keydown', e => {
+  if (input.chatOpen) return;                          // chat line has the keyboard (chat.js)
   const b = KEYMAP[e.code]; if (!b) return;
   if (input.textMode && (e.code.startsWith('Key') || e.code === 'Space' || e.code === 'Backspace')) return; // typing a name
   e.preventDefault();
@@ -96,6 +97,7 @@ export function wrap(str, max) {
 
 // ---------- screens ----------
 let current = null, fade = null;    // fade: { t, next, arg }
+export const currentScreen = () => current;
 export function go(screen, arg, opts = {}) {
   if (opts.fade) { fade = { t: 0, next: screen, arg }; return; }
   current = screen; screen.enter && screen.enter(arg);

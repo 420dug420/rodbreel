@@ -9,6 +9,7 @@ import { waterTemp } from '../shared/bite.js';
 import { weatherAt, spotFishNow } from '../shared/population.js';
 import { others, sendPresence, prune, connect } from '../net/net.js';
 import { topHud, speech, skyOverlay } from './hud.js';
+import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { hashStr, rng } from '../shared/rules.js';
 
@@ -75,10 +76,16 @@ export const lakeScreen = {
     else b.v *= 0.985;
     const nx = b.x + Math.cos(b.a) * b.v, ny = b.y + Math.sin(b.a) * b.v;
     if (boatOk(nx, ny)) { b.x = nx; b.y = ny; } else b.v *= -0.25;     // bump: mask already includes hull clearance
+    // other players' boats are solid: overlapping hulls push apart and the bump knocks your speed back
+    for (const [id, o] of others) {
+      if (id === state.profile.id || o.x == null) continue;
+      const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy);
+      if (d > 0 && d < 22) { const px = b.x + dx / d * (22 - d), py = b.y + dy / d * (22 - d); if (boatOk(px, py)) { b.x = px; b.y = py; } b.v *= -0.3; }
+    }
     if (Math.abs(b.v) < 0.02) b.v = 0;
     // marina slip: arm after first leaving, trigger when stopped inside
     if (!this.inSlip()) b.leftSlip = true;
-    else if (b.leftSlip && b.v === 0) { b.leftSlip = false; msg = 'BACK AT THE MARINA. YOUR BEST 5 ARE SAVED FOR THE 9 PM WEIGH-IN.'; msgT = 300; go(window.screens.livewell, { back: this }); return; }
+    else if (b.leftSlip && b.v === 0) { b.leftSlip = false; msg = 'BACK AT THE MARINA. YOUR CATCHES ALREADY COUNT; FISH ON UNTIL 9 PM.'; msgT = 300; go(window.screens.livewell, { back: this }); return; }
     // spot change while stopped → guide tip
     const s = this.spot();
     if (b.v === 0 && s.id !== lastSpot) { lastSpot = s.id; msg = SPOTS[spotType(s)].tip; msgT = 240; }
@@ -109,6 +116,7 @@ export const lakeScreen = {
     for (const [id, o] of others) if (id !== state.profile.id && o.name) { const sx = Math.round(o.x - cam.x), sy = Math.round(o.y - cam.y); text(o.name, sx - o.name.length * 3 + 1, sy - 25, '#000'); text(o.name, sx - o.name.length * 3, sy - 26, '#fff'); }
     skyOverlay(W, H, state.weather, state.boat.x - cam.x, state.boat.y - cam.y);
     topHud(this.temp());
+    drawFeed(6, 34, W - 90, H - 110);
     art(`ui/weather_${state.weather}`, 4, 16, (x, y) => { ctx.fillStyle = state.weather < 2 ? '#f06020' : '#a0a8b0'; ctx.beginPath(); ctx.arc(x + 10, y + 10, 8, 0, Math.PI * 2); ctx.fill(); });
     const mins = state.minutesToClose();
     const wi = `WEIGH-IN ${Math.floor(mins / 60)}H${String(mins % 60).padStart(2, '0')}`; text(wi, W / 2 - wi.length * 3, 4, '#f0d060');

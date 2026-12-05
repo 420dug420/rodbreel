@@ -1,0 +1,624 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+// worker.js
+var RULES = {
+  tz: "America/Toronto",
+  closeHour: 21,
+  // tournament closes 9pm local
+  scoreFish: 5,
+  // best N fish count toward the day total
+  lakes: ["lake_01"]
+  // cycle order; add lake ids as art arrives (src/shared/lakes.js)
+};
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = a + 1831565813 >>> 0;
+    let t = a;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+__name(rng, "rng");
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+__name(hashStr, "hashStr");
+function localParts(ms, tz = RULES.tz) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute };
+}
+__name(localParts, "localParts");
+function tournamentId(ms) {
+  const p = localParts(ms);
+  let { y, m, d } = p;
+  if (p.h >= RULES.closeHour) {
+    const t = new Date(Date.UTC(y, m - 1, d + 1));
+    y = t.getUTCFullYear();
+    m = t.getUTCMonth() + 1;
+    d = t.getUTCDate();
+  }
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+__name(tournamentId, "tournamentId");
+function dayNumber(tid) {
+  return Math.floor(Date.UTC(+tid.slice(0, 4), +tid.slice(5, 7) - 1, +tid.slice(8, 10)) / 864e5);
+}
+__name(dayNumber, "dayNumber");
+function lakeFor(tid) {
+  return RULES.lakes[dayNumber(tid) % RULES.lakes.length];
+}
+__name(lakeFor, "lakeFor");
+function weatherFor(tid) {
+  const d = [1, 2, 3, 4, 7];
+  return d[Math.floor(rng(hashStr("weather:" + tid))() * d.length)];
+}
+__name(weatherFor, "weatherFor");
+var minFightMs = /* @__PURE__ */ __name((stamina) => Math.max(2500, stamina * 120), "minFightMs");
+var SPECIES = [
+  { id: "largemouth_bass", name: "LARGEMOUTH BASS", mult: 1, classes: [[1, 5.8, 1.5], [6, 11.8, 1.5], [12, 19.8, 1.6]], shy: [10, 30, 50] },
+  { id: "smallmouth_bass", name: "SMALLMOUTH BASS", mult: 1, classes: [[1, 5.4, 1.5], [5.6, 10.6, 1.5], [5.6, 10.6, 1.5]], shy: [10, 30, 30] },
+  { id: "spotted_bass", name: "SPOTTED BASS", mult: 1, classes: [[1, 5, 1.5], [5.2, 9.8, 1.5], [5.2, 9.8, 1.5]], shy: [10, 30, 30] },
+  { id: "black_crappie", name: "BLACK CRAPPIE", mult: 0, classes: [[0.5, 2.6, 1.6], [2.8, 4.6, 1.6], [2.8, 4.6, 1.6]], shy: [10, 20, 20] },
+  { id: "bluegill", name: "BLUEGILL", mult: 0, classes: [[0.3, 1.8, 1.6], [2, 3.6, 1.6], [2, 3.6, 1.6]], shy: [10, 30, 30] },
+  { id: "walleye", name: "WALLEYE", mult: 0, classes: [[2, 7, 1.2], [2, 7, 1.2], [7.2, 13.8, 1.1]], shy: [0, 20, 40] },
+  { id: "northern_pike", name: "NORTHERN PIKE", mult: 0, classes: [[4, 11.8, 1.4], [12, 23.8, 1.5], [12, 23.8, 1.5]], shy: [0, 10, 20] },
+  { id: "channel_catfish", name: "CATFISH", mult: 0, classes: [[3, 11.8, 1.4], [12, 27.8, 1.4], [12, 27.8, 1.4]], shy: [0, 40, 60] },
+  { id: "yellow_perch", name: "YELLOW PERCH", mult: 0, classes: [[0.3, 1.4, 1.5], [1.5, 2.6, 1.5], [1.5, 2.6, 1.5]], shy: [5, 20, 20] },
+  { id: "rock_bass", name: "ROCK BASS", mult: 0, classes: [[0.3, 1.2, 1.5], [1.3, 2.2, 1.5], [1.3, 2.2, 1.5]], shy: [5, 20, 20] }
+];
+var SPECIES_INDEX = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
+var isBass = /* @__PURE__ */ __name((sp) => /_bass$/.test(SPECIES[sp].id) && SPECIES[sp].id !== "rock_bass", "isBass");
+var scoreLb = /* @__PURE__ */ __name((c) => Math.round(c.lb * SPECIES[c.sp].mult * 10) / 10, "scoreLb");
+function rollWeight(speciesIdx, cls, r) {
+  const [lo, hi, spanMul] = SPECIES[speciesIdx].classes[cls];
+  const n = Math.round((hi - lo) / 0.2) + 1;
+  const span = Math.max(n, Math.round(n * spanMul));
+  let i = Math.floor(r() * span);
+  if (i >= n) i -= n - 1;
+  if (i >= n) i = n - 1;
+  const tenth = Math.floor(r() * 2) / 10;
+  return Math.round((lo + i * 0.2 + tenth) * 10) / 10;
+}
+__name(rollWeight, "rollWeight");
+var SPOTS = [
+  { id: "open", name: "OPEN WATER", tip: "FISH ROAM OPEN WATER. TRY SOMETHING THAT RUNS DEEP.", layer: 2 },
+  { id: "marina", name: "MARINA", tip: "BAITFISH HIDE UNDER THE DOCKS.", layer: 1 },
+  { id: "weeds", name: "WEEDS", tip: "WORK THE EDGE OF THE WEEDS.", layer: 0 },
+  { id: "pads", name: "LILY PADS", tip: "SOMETHING IS WAITING UNDER THE PADS.", layer: 0 },
+  { id: "trees", name: "TREES", tip: "BUGS FALL FROM THE TREES. FISH KNOW IT.", layer: 1 },
+  { id: "reeds", name: "REEDS", tip: "BASS LIKE TO FEED IN THE REEDS.", layer: 0 },
+  { id: "dam", name: "DAM", tip: "DEEP COLD WATER BY THE DAM.", layer: 2 },
+  { id: "bridge", name: "BRIDGE", tip: "SHADE UNDER THE BRIDGE.", layer: 1 },
+  { id: "rocks", name: "ROCKS", tip: "CRAYFISH LIVE IN THE ROCKS.", layer: 1 },
+  { id: "piles", name: "PILES", tip: "FISH HOLD TIGHT TO THE POSTS.", layer: 1 },
+  { id: "dump", name: "DROP-OFF", tip: "THE BOTTOM FALLS AWAY HERE.", layer: 2 },
+  { id: "buoys", name: "BUOYS", tip: "CHAINS AND ANCHORS DRAW FISH.", layer: 1 },
+  { id: "timber", name: "TIMBER", tip: "SUNKEN TIMBER. EXPECT SNAGS.", layer: 2 }
+];
+var SPOT_INDEX = Object.fromEntries(SPOTS.map((s, i) => [s.id, i]));
+var HABITAT = { open: 0, marina: 1, pads: 3, marsh: 5, stone: 8, dock: 9, laydown: 12 };
+var LURES = [
+  { id: "spinner", name: "SPINNER", desc: "FLASHING BLADE. PANFISH CAN'T RESIST.", depth: 4, sink: 1, rhythm: [40, 0, 0, 0], need: 24, spot: {}, species: { black_crappie: 30, bluegill: 30, walleye: 40, yellow_perch: 40, rock_bass: 30 } },
+  { id: "popper", name: "POPPER", desc: "TOPWATER. SPLASH IT NEAR COVER.", depth: 0, sink: 0, rhythm: [40, 40, 40, 30], need: 18, spot: { trees: 30, timber: 30 }, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
+  { id: "rattle", name: "RATTLE BAIT", desc: "LOUD. CALLS FISH FROM A DISTANCE.", depth: 6, sink: 1.5, rhythm: [40, 40, 40, 40], need: 18, spot: { trees: 40, timber: 40 }, species: { largemouth_bass: 20, smallmouth_bass: 20 } },
+  { id: "stick", name: "STICKBAIT", desc: "WALK IT SIDE TO SIDE ON TOP.", depth: 0, sink: 0, rhythm: [0, 40, 40, 0], need: 18, spot: {}, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
+  { id: "minnow", name: "MINNOW", desc: "LOOKS LIKE LUNCH TO ANYTHING.", depth: 5, sink: 0.5, rhythm: [40, 40, 40, 40], need: 18, spot: { open: 35, marina: 35, rocks: 35, piles: 35, dump: 35, buoys: 35 }, species: { largemouth_bass: 30, smallmouth_bass: 40, walleye: 40, northern_pike: 60 } },
+  { id: "crank", name: "CRANKBAIT", desc: "DIVES DEEP ON A STEADY RETRIEVE.", depth: 12, sink: 0, rhythm: [80, 80, 80, 80], need: 18, spot: { open: 30, marina: 30, bridge: 30, rocks: 30, piles: 30, dump: 30, buoys: 30 }, species: { largemouth_bass: 40, smallmouth_bass: 40, walleye: 40 } },
+  { id: "vibe", name: "LIPLESS VIBE", desc: "BUZZES THROUGH THE WATER.", depth: 8, sink: 2, rhythm: [80, 80, 80, 0], need: 24, spot: { bridge: 35 }, species: { largemouth_bass: 30, smallmouth_bass: 30 } },
+  { id: "inline", name: "INLINE SPIN", desc: "SMALL AND QUICK.", depth: 3, sink: 1, rhythm: [40, 80, 80, 0], need: 24, spot: { bridge: 35 }, species: { black_crappie: 40, bluegill: 40, yellow_perch: 40, rock_bass: 40 } },
+  { id: "jig", name: "JIG", desc: "HOP IT ALONG THE BOTTOM.", depth: 20, sink: 3, rhythm: [40, 80, 80, 0], need: 24, spot: { pads: 30, reeds: 30 }, species: { largemouth_bass: 40 } },
+  { id: "worm", name: "SOFT WORM", desc: "SLOW. DEADLY WHEN NOTHING ELSE WORKS.", depth: 20, sink: 1, rhythm: [40, 40, 40, 0], need: 24, spot: { dam: 25, bridge: 25 }, species: { largemouth_bass: 40, smallmouth_bass: 30, channel_catfish: 60 } },
+  { id: "grub", name: "GRUB", desc: "CURLY TAIL. EVERYTHING EATS IT.", depth: 10, sink: 1.5, rhythm: [40, 40, 40, 0], need: 24, spot: { bridge: 30 }, species: { largemouth_bass: 30, smallmouth_bass: 40, black_crappie: 40, bluegill: 40, walleye: 30, yellow_perch: 30, rock_bass: 40 } },
+  { id: "frog", name: "FROG", desc: "WEEDLESS. DRAG IT OVER THE PADS.", depth: 0, sink: 0, rhythm: [40, 40, 40, 40], need: 18, spot: { pads: 40 }, species: { largemouth_bass: 30 }, weedless: true },
+  { id: "spinnerbait", name: "SPINNERBAIT", desc: "BLADES AND SKIRT. WORKS ALMOST ANYWHERE.", depth: 6, sink: 1, rhythm: [40, 40, 40, 40], need: 24, spot: { open: 25, marina: 25, weeds: 25, pads: 25, reeds: 25, dam: 25, bridge: 25, rocks: 25, piles: 25, dump: 25, buoys: 25 }, species: { largemouth_bass: 40, walleye: 60 } },
+  { id: "buzz", name: "BUZZBAIT", desc: "CHURNS THE SURFACE.", depth: 0, sink: 0, rhythm: [40, 40, 40, 40], need: 24, spot: { weeds: 35, pads: 35, trees: 35, reeds: 35, timber: 35 }, species: { largemouth_bass: 40, smallmouth_bass: 30 }, weedless: true },
+  { id: "craw", name: "CRAWDAD", desc: "CRAWL IT OVER THE ROCKS.", depth: 18, sink: 2, rhythm: [40, 40, 40, 0], need: 24, spot: { weeds: 25, pads: 25, reeds: 25, dam: 25, rocks: 25 }, species: { largemouth_bass: 40, smallmouth_bass: 40, northern_pike: 60 } },
+  { id: "tube", name: "TUBE", desc: "SPIRALS AS IT FALLS.", depth: 15, sink: 2, rhythm: [40, 40, 40, 0], need: 24, spot: { dam: 30 }, species: { largemouth_bass: 40, smallmouth_bass: 30 } }
+];
+var LAKE_01 = { "id": "lake_01", "size": [2048, 3072], "spawn": [589, 2433], "heading": "south", "ret": [575, 2410, 26, 46], "view": [384, 288], "landmarks": { "west_arm": [268, 724], "east_inlet": [1856, 855], "northern_pool": [819, 386], "upper_creek": [1106, 232], "main_basin": [1e3, 1900], "marina": [589, 2433] }, "spots": [{ "id": "upstream_lilies", "name": "Headwater Lily Pocket", "habitat": "pads", "cx": 828, "cy": 384, "rx": 76, "ry": 44, "chance": 0.61, "weights": { "largemouth_bass": 42, "bluegill": 32, "black_crappie": 18, "northern_pike": 8 }, "cover": [692, 322, 152, 85] }, { "id": "channel_granite", "name": "Granite Narrows", "habitat": "stone", "cx": 1188, "cy": 532, "rx": 76, "ry": 52, "chance": 0.48, "weights": { "smallmouth_bass": 50, "yellow_perch": 22, "walleye": 20, "rock_bass": 8 }, "cover": [1208, 510, 88, 44] }, { "id": "upstream_deadfall", "name": "Bent Cedar", "habitat": "laydown", "cx": 952, "cy": 604, "rx": 76, "ry": 44, "chance": 0.53, "weights": { "largemouth_bass": 40, "black_crappie": 25, "northern_pike": 20, "bluegill": 15 }, "cover": [822, 574, 140, 68] }, { "id": "west_dock", "name": "Backwater Fishing Pier", "habitat": "dock", "cx": 264, "cy": 720, "rx": 52, "ry": 48, "chance": 0.47, "weights": { "largemouth_bass": 39, "bluegill": 34, "black_crappie": 20, "yellow_perch": 7 }, "cover": [114, 689, 124, 62] }, { "id": "west_pads", "name": "Backwater Pads", "habitat": "pads", "cx": 388, "cy": 864, "rx": 84, "ry": 52, "chance": 0.61, "weights": { "largemouth_bass": 42, "bluegill": 32, "black_crappie": 18, "northern_pike": 8 }, "cover": [316, 819, 136, 82] }, { "id": "west_swamp", "name": "Stump Marsh", "habitat": "marsh", "cx": 172, "cy": 1020, "rx": 68, "ry": 56, "chance": 0.56, "weights": { "northern_pike": 35, "largemouth_bass": 32, "yellow_perch": 21, "bluegill": 12 }, "cover": [46, 981, 108, 78] }, { "id": "west_snag", "name": "Forked Snag", "habitat": "laydown", "cx": 244, "cy": 1216, "rx": 68, "ry": 52, "chance": 0.53, "weights": { "largemouth_bass": 40, "black_crappie": 25, "northern_pike": 20, "bluegill": 15 }, "cover": [246, 1171, 100, 66] }, { "id": "west_point", "name": "Boulder Point", "habitat": "stone", "cx": 692, "cy": 1460, "rx": 88, "ry": 64, "chance": 0.48, "weights": { "smallmouth_bass": 50, "yellow_perch": 22, "walleye": 20, "rock_bass": 8 }, "cover": [594, 1389, 124, 62] }, { "id": "east_marsh", "name": "Pickerel Cut", "habitat": "marsh", "cx": 1864, "cy": 864, "rx": 72, "ry": 48, "chance": 0.56, "weights": { "northern_pike": 35, "largemouth_bass": 32, "yellow_perch": 21, "bluegill": 12 }, "cover": [1870, 792, 116, 79] }, { "id": "east_lilies", "name": "Crescent Pad Bed", "habitat": "pads", "cx": 1632, "cy": 1164, "rx": 80, "ry": 48, "chance": 0.61, "weights": { "largemouth_bass": 42, "bluegill": 32, "black_crappie": 18, "northern_pike": 8 }, "cover": [1584, 1126, 128, 76] }, { "id": "sand_log", "name": "Sandbar Timber", "habitat": "laydown", "cx": 1172, "cy": 1196, "rx": 64, "ry": 44, "chance": 0.53, "weights": { "largemouth_bass": 40, "black_crappie": 25, "northern_pike": 20, "bluegill": 15 }, "cover": [1170, 1142, 92, 83] }, { "id": "mid_pier", "name": "East Bank T-Dock", "habitat": "dock", "cx": 1728, "cy": 1820, "rx": 68, "ry": 52, "chance": 0.47, "weights": { "largemouth_bass": 39, "bluegill": 34, "black_crappie": 20, "yellow_perch": 7 }, "cover": [1760, 1785, 144, 62] }, { "id": "west_basin", "name": "Flooded Alder", "habitat": "laydown", "cx": 280, "cy": 2184, "rx": 84, "ry": 56, "chance": 0.53, "weights": { "largemouth_bass": 40, "black_crappie": 25, "northern_pike": 20, "bluegill": 15 }, "cover": [140, 2140, 136, 64] }, { "id": "southeast_rocks", "name": "Riprap Shelf", "habitat": "stone", "cx": 1576, "cy": 2632, "rx": 88, "ry": 64, "chance": 0.48, "weights": { "smallmouth_bass": 50, "yellow_perch": 22, "walleye": 20, "rock_bass": 8 }, "cover": [1574, 2610, 116, 61] }, { "id": "marina", "name": "Marina Piling Shade", "habitat": "dock", "cx": 700, "cy": 2460, "rx": 56, "ry": 40, "chance": 0.47, "weights": { "largemouth_bass": 39, "bluegill": 34, "black_crappie": 20, "yellow_perch": 7 }, "cover": [608, 2323, 56, 162] }] };
+var LAKES = {
+  lake_01: { ...LAKE_01, name: "LAKE 01", tier: 0, temps: [160, 150, 140] }
+  // temps: raw by water layer (×0.4 = °F)
+};
+var OPEN_WATER = {
+  id: "open_water",
+  name: "OPEN WATER",
+  habitat: "open",
+  chance: 0.22,
+  weights: { largemouth_bass: 30, smallmouth_bass: 25, walleye: 25, northern_pike: 10, yellow_perch: 10 }
+};
+function spotById(lakeId, id) {
+  return id === OPEN_WATER.id ? OPEN_WATER : LAKES[lakeId].spots.find((s) => s.id === id) || null;
+}
+__name(spotById, "spotById");
+var spotType = /* @__PURE__ */ __name((spot) => HABITAT[spot.id === "marina" ? "marina" : spot.habitat] ?? 0, "spotType");
+var spotLayer = /* @__PURE__ */ __name((spot) => SPOTS[spotType(spot)].layer, "spotLayer");
+var CLASS_ODDS = [[0.8, 0.17, 0.03], [0.74, 0.21, 0.05], [0.68, 0.25, 0.07], [0.62, 0.29, 0.09]];
+function waterTemp(lakeId, spot, hour, weather, tid) {
+  const base = LAKES[lakeId].temps[spotLayer(spot)] * 0.4;
+  const day = (rng(hashStr("t" + tid))() - 0.5) * 6;
+  const sun = [2, 3, -1, -2, -3, 0, -4, -1][weather] ?? 0;
+  const diurnal = Math.sin((hour - 9) / 24 * Math.PI * 2) * 3;
+  return Math.round((base + day + sun + diurnal) * 10) / 10;
+}
+__name(waterTemp, "waterTemp");
+function activity(tempF) {
+  return Math.max(0, Math.round(70 - Math.abs(tempF - 76) * 2.5));
+}
+__name(activity, "activity");
+function rollCast({ lakeId, spotId, lureIdx, color, tempF, hour }, seed) {
+  const r = rng(seed), spot = spotById(lakeId, spotId);
+  if (!spot) return null;
+  const act = activity(tempF);
+  if (r() >= spot.chance * (0.75 + act / 140)) return null;
+  const st = spotType(spot), lure = LURES[lureIdx];
+  const opts = Object.entries(spot.weights).filter(([id]) => id in SPECIES_INDEX).map(([id, w]) => [SPECIES_INDEX[id], w * (1 + (lure.species[id] || 0) / 40)]);
+  const total = opts.reduce((s, o) => s + o[1], 0);
+  let x = r() * total, sp = opts[0][0];
+  for (const [i, w] of opts) if ((x -= w) < 0) {
+    sp = i;
+    break;
+  }
+  const odds = CLASS_ODDS[LAKES[lakeId].tier];
+  const c = r(), cls = c < odds[0] ? 0 : c < odds[0] + odds[1] ? 1 : 2;
+  const lb = rollWeight(sp, cls, r);
+  return { sp, cls, lb, stamina: Math.round(lb * 5), spotType: st };
+}
+__name(rollCast, "rollCast");
+var REFILL_MS = 20 * 6e4;
+var seedFor = /* @__PURE__ */ __name((tid) => hashStr("tournament:" + tid), "seedFor");
+var R = /* @__PURE__ */ __name((tid, ...k) => rng(hashStr(seedFor(tid) + ":" + k.join(":"))), "R");
+var slotsFor = /* @__PURE__ */ __name((spot) => Math.max(3, Math.round(3 + (spot.chance || 0.3) * 6)), "slotsFor");
+function monsterSpot(tid, lakeId) {
+  const s = LAKES[lakeId].spots;
+  return s[Math.floor(R(tid, "monster")() * s.length)].id;
+}
+__name(monsterSpot, "monsterSpot");
+function slotFish(tid, lakeId, spot, slot, gen) {
+  if (!spot) return null;
+  const spotId = spot.id;
+  const r = R(tid, "fish", spotId, slot, gen);
+  const opts = Object.entries(spot.weights || {}).filter(([id]) => id in SPECIES_INDEX).map(([id, w]) => [SPECIES_INDEX[id], w]);
+  if (!opts.length) return null;
+  let x = r() * opts.reduce((s, o) => s + o[1], 0), sp = opts[0][0];
+  for (const [i, w] of opts) if ((x -= w) < 0) {
+    sp = i;
+    break;
+  }
+  const odds = CLASS_ODDS[LAKES[lakeId].tier], c = r();
+  let cls = c < odds[0] ? 0 : c < odds[0] + odds[1] ? 1 : 2;
+  let lb = rollWeight(sp, cls, r), monster = false;
+  if (slot === 0 && gen === 0 && monsterSpot(tid, lakeId) === spotId) {
+    const bass = opts.filter(([i]) => /_bass$/.test(SPECIES[i].id) && SPECIES[i].id !== "rock_bass").sort((a, b) => b[1] - a[1]);
+    sp = bass.length ? bass[0][0] : SPECIES_INDEX.largemouth_bass;
+    cls = 2;
+    const top = SPECIES[sp].classes[2][1];
+    lb = Math.round(top * (1.35 + r() * 0.55) * 10) / 10;
+    monster = true;
+  }
+  return { id: `${spotId}#${slot}#${gen}`, slot, gen, sp, cls, lb, stamina: Math.round(lb * 5), monster };
+}
+__name(slotFish, "slotFish");
+var CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS" };
+var json = /* @__PURE__ */ __name((o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...CORS } }), "json");
+var bad = /* @__PURE__ */ __name((m, s = 400) => json({ error: m }, s), "bad");
+var isTid = /* @__PURE__ */ __name((t) => /^\d{4}-\d{2}-\d{2}$/.test(t || ""), "isTid");
+var isId = /* @__PURE__ */ __name((t) => typeof t === "string" && t.length > 0 && t.length <= 64, "isId");
+var worker_default = {
+  async fetch(req, env) {
+    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^\/\.proxy/, "");
+    let body = null;
+    if (req.method === "POST") {
+      try {
+        body = await req.json();
+      } catch {
+        return bad("json");
+      }
+    }
+    const q = /* @__PURE__ */ __name((k) => url.searchParams.get(k) || body && body[k], "q");
+    if (path === "/pending" || path === "/ack") {
+      const id = q("id");
+      if (!isId(id)) return bad("id");
+      return env.INDEX.get(env.INDEX.idFromName("index")).fetch(new Request("https://x" + path, { method: "POST", body: JSON.stringify({ id, tid: q("tid") }) }));
+    }
+    const tid = q("tid");
+    if (!isTid(tid)) return bad("tid");
+    const stub = env.TOURNAMENT.get(env.TOURNAMENT.idFromName(tid));
+    if (path === "/ws") return stub.fetch(req);
+    return stub.fetch(new Request("https://x" + path, { method: "POST", body: JSON.stringify({ ...body || {}, tid, id: q("id") }) }));
+  }
+};
+var Tournament = class {
+  static {
+    __name(this, "Tournament");
+  }
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS hooks (fish_id TEXT PRIMARY KEY, player TEXT, sp INT, cls INT, lb REAL, stamina INT, t INT, landed INT DEFAULT 0)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS catches (player TEXT, name TEXT, sp INT, lb REAL, t INT, look TEXT)`);
+    try {
+      this.sql.exec(`ALTER TABLE catches ADD COLUMN released INT DEFAULT 0`);
+    } catch {
+    }
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS lastHook (player TEXT PRIMARY KEY, t INT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS caught (spot TEXT, slot INT, gen INT, at INT, PRIMARY KEY (spot, slot))`);
+    for (const c of ["spot TEXT", "slot INT", "gen INT", "monster INT DEFAULT 0"]) try {
+      this.sql.exec(`ALTER TABLE hooks ADD COLUMN ${c}`);
+    } catch {
+    }
+  }
+  open(tid) {
+    return tournamentId(Date.now()) === tid;
+  }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/ws") return this.ws(req, url);
+    const b = await req.json();
+    const now = Date.now();
+    if (url.pathname === "/cast") {
+      if (!this.open(b.tid)) return bad("closed", 409);
+      if (!isId(b.id)) return bad("id");
+      const lureIdx = b.lureIdx | 0, color = b.color ? 1 : 0;
+      const lakeId = lakeFor(b.tid), spot = spotById(lakeId, String(b.spotId || ""));
+      if (lureIdx < 0 || lureIdx >= LURES.length || !spot) return bad("args");
+      const last = this.sql.exec(`SELECT t FROM lastHook WHERE player=?`, b.id).toArray()[0];
+      if (last && now - last.t < 2500) return bad("slow down", 429);
+      this.sql.exec(`INSERT OR REPLACE INTO lastHook VALUES (?,?)`, b.id, now);
+      const hour = localParts(now).h;
+      const tempF = waterTemp(lakeId, spot, hour, weatherFor(b.tid), b.tid);
+      const f = rollCast({ lakeId, spotId: spot.id, lureIdx, color, tempF, hour }, crypto.getRandomValues(new Uint32Array(1))[0]);
+      if (!f) return json({ none: true, spot: spot.id, tempF });
+      const fishId = crypto.randomUUID();
+      this.sql.exec(`INSERT INTO hooks VALUES (?,?,?,?,?,?,?,0)`, fishId, b.id, f.sp, f.cls, f.lb, f.stamina, now);
+      return json({ fishId, ...f, spot: spot.id, tempF });
+    }
+    if (url.pathname === "/spot") return json({ fish: this.fishAt(b.tid, String(b.spotId || "")) });
+    if (url.pathname === "/hook") {
+      if (!this.open(b.tid)) return bad("closed", 409);
+      if (!isId(b.id)) return bad("id");
+      const last = this.sql.exec(`SELECT t FROM lastHook WHERE player=?`, b.id).toArray()[0];
+      if (last && now - last.t < 1500) return bad("slow down", 429);
+      this.sql.exec(`INSERT OR REPLACE INTO lastHook VALUES (?,?)`, b.id, now);
+      const f = this.fishAt(b.tid, String(b.spotId || "")).find((x) => x.slot === (b.slot | 0));
+      if (!f) return bad("gone", 410);
+      const fishId = crypto.randomUUID();
+      this.sql.exec(
+        `INSERT INTO hooks (fish_id, player, sp, cls, lb, stamina, t, landed, spot, slot, gen, monster) VALUES (?,?,?,?,?,?,?,0,?,?,?,?)`,
+        fishId,
+        b.id,
+        f.sp,
+        f.cls,
+        f.lb,
+        f.stamina,
+        now,
+        String(b.spotId),
+        f.slot,
+        f.gen,
+        f.monster ? 1 : 0
+      );
+      return json({ fishId, ...f });
+    }
+    if (url.pathname === "/land") {
+      if (!this.open(b.tid)) return bad("closed", 409);
+      const h = this.sql.exec(`SELECT * FROM hooks WHERE fish_id=? AND player=?`, b.fishId, b.id).toArray()[0];
+      if (!h || h.landed) return bad("unknown fish", 404);
+      const minMs = minFightMs(h.stamina) - 500;
+      if (now - h.t < minMs) return bad("too fast", 409);
+      if (now - h.t > 10 * 6e4) return bad("expired", 410);
+      const name = String(b.name || "ANGLER").toUpperCase().replace(/[^A-Z0-9 \-]/g, "").slice(0, 12) || "ANGLER";
+      this.sql.exec(`UPDATE hooks SET landed=1 WHERE fish_id=?`, b.fishId);
+      const look = String(b.look || "").replace(/[^a-z0-9_\/|]/g, "").slice(0, 64);
+      this.sql.exec(`INSERT INTO catches (player, name, sp, lb, t, look) VALUES (?,?,?,?,?,?)`, b.id, name, h.sp, h.lb, now, look);
+      await this.env.INDEX.get(this.env.INDEX.idFromName("index")).fetch(new Request("https://x/played", { method: "POST", body: JSON.stringify({ id: b.id, tid: b.tid }) }));
+      const c = { sp: h.sp, lb: h.lb, name: SPECIES[h.sp].name, at: now, monster: !!h.monster };
+      if (h.spot != null) {
+        this.sql.exec(`INSERT OR REPLACE INTO caught VALUES (?,?,?,?)`, h.spot, h.slot, (h.gen | 0) + 1, now);
+        this.broadcast({ t: "gone", spot: h.spot, slot: h.slot });
+      }
+      this.broadcast({ t: "catch", id: b.id, who: name, ...c });
+      return json({ ok: true, catch: c });
+    }
+    if (url.pathname === "/me") return json({ catches: this.sql.exec(`SELECT sp, lb, t AS at, released FROM catches WHERE player=? ORDER BY t`, b.id).toArray() });
+    if (url.pathname === "/release") {
+      this.sql.exec(`UPDATE catches SET released=1 WHERE player=? AND t=?`, b.id, Number(b.at) || 0);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/board") return json(this.board(b.tid));
+    return bad("route", 404);
+  }
+  fishAt(tid, spotId) {
+    const lakeId = lakeFor(tid), spot = spotId === "open_water" ? OPEN_WATER : spotById(lakeId, spotId);
+    if (!spot) return [];
+    const done = new Map(this.sql.exec(`SELECT slot, gen, at FROM caught WHERE spot=?`, spot.id).toArray().map((r) => [r.slot, r])), now = Date.now(), out = [];
+    for (let s = 0; s < slotsFor(spot); s++) {
+      const e = done.get(s);
+      if (e && now - e.at < REFILL_MS) continue;
+      const f = slotFish(tid, lakeId, spot, s, e ? e.gen : 0);
+      if (f) out.push(f);
+    }
+    return out;
+  }
+  board(tid) {
+    const rows = this.sql.exec(`SELECT player, name, sp, lb, look FROM catches WHERE released=0`).toArray().map((r) => ({ ...r, score: scoreLb(r) })).sort((a, b) => b.score - a.score);
+    const by = /* @__PURE__ */ new Map();
+    let bonus = null;
+    for (const r of rows) {
+      const e = by.get(r.player) || { id: r.player, name: r.name, look: r.look, fish: 0, total: 0, big: 0 };
+      if (e.fish < RULES.scoreFish) {
+        e.fish++;
+        e.total += r.score;
+      }
+      if (isBass(r.sp)) e.big = Math.max(e.big, r.lb);
+      e.name = r.name;
+      by.set(r.player, e);
+    }
+    const list = [...by.values()].map((e) => ({ ...e, total: Math.round(e.total * 10) / 10 })).sort((a, b) => b.total - a.total || b.big - a.big);
+    return { tid, closed: !this.open(tid), lake: lakeFor(tid), rows: list, bonus };
+  }
+  // ---- presence (hibernating websockets) ----
+  ws(req, url) {
+    if (req.headers.get("upgrade") !== "websocket") return bad("upgrade", 426);
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], [url.searchParams.get("id") || "anon"]);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  webSocketMessage(ws, msg) {
+    let m;
+    try {
+      m = JSON.parse(msg);
+    } catch {
+      return;
+    }
+    const id = this.ctx.getTags(ws)[0];
+    if (m.t === "chat") {
+      const text = String(m.text || "").slice(0, 120);
+      if (!text) return;
+      return this.broadcast({ t: "chat", id, who: String(m.name || "").toUpperCase().slice(0, 12), text });
+    }
+    if (m.t !== "pos") return;
+    const out = JSON.stringify({ t: "pos", id, name: String(m.name || "").slice(0, 12), boat: m.boat | 0, x: +m.x || 0, y: +m.y || 0, a: +m.a || 0, mode: String(m.mode || "").slice(0, 10) });
+    for (const o of this.ctx.getWebSockets()) if (o !== ws) try {
+      o.send(out);
+    } catch {
+    }
+  }
+  webSocketClose(ws) {
+    const id = this.ctx.getTags(ws)[0];
+    this.broadcast({ t: "bye", id }, ws);
+  }
+  broadcast(m, except) {
+    const s = JSON.stringify(m);
+    for (const o of this.ctx.getWebSockets()) if (o !== except) try {
+      o.send(s);
+    } catch {
+    }
+  }
+};
+var Index = class {
+  static {
+    __name(this, "Index");
+  }
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS played (player TEXT, tid TEXT, seen INT DEFAULT 0, PRIMARY KEY (player, tid))`);
+  }
+  async fetch(req) {
+    const url = new URL(req.url), b = await req.json();
+    if (url.pathname === "/played") {
+      this.sql.exec(`INSERT OR IGNORE INTO played (player, tid) VALUES (?,?)`, b.id, b.tid);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/ack") {
+      this.sql.exec(`UPDATE played SET seen=1 WHERE player=? AND tid=?`, b.id, b.tid);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/pending") {
+      const cur = tournamentId(Date.now());
+      const row = this.sql.exec(`SELECT tid FROM played WHERE player=? AND seen=0 AND tid<? ORDER BY tid DESC LIMIT 1`, b.id, cur).toArray()[0];
+      if (!row) return json({});
+      const t = this.env.TOURNAMENT.get(this.env.TOURNAMENT.idFromName(row.tid));
+      return t.fetch(new Request("https://x/board", { method: "POST", body: JSON.stringify({ tid: row.tid }) }));
+    }
+    return bad("route", 404);
+  }
+};
+
+// ../../wr/node_modules/wrangler/templates/middleware/middleware-ensure-req-body-drained.ts
+var drainBody = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx) => {
+  try {
+    return await middlewareCtx.next(request, env);
+  } finally {
+    try {
+      if (request.body !== null && !request.bodyUsed) {
+        const reader = request.body.getReader();
+        while (!(await reader.read()).done) {
+        }
+      }
+    } catch (e) {
+      console.error("Failed to drain the unused request body.", e);
+    }
+  }
+}, "drainBody");
+var middleware_ensure_req_body_drained_default = drainBody;
+
+// ../../wr/node_modules/wrangler/templates/middleware/middleware-miniflare3-json-error.ts
+function reduceError(e) {
+  return {
+    name: e?.name,
+    message: e?.message ?? String(e),
+    stack: e?.stack,
+    cause: e?.cause === void 0 ? void 0 : reduceError(e.cause)
+  };
+}
+__name(reduceError, "reduceError");
+var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx) => {
+  try {
+    return await middlewareCtx.next(request, env);
+  } catch (e) {
+    const error = reduceError(e);
+    const body = JSON.stringify(error);
+    const headers = {
+      "Content-Type": "application/json",
+      "MF-Experimental-Error-Stack": "true"
+    };
+    const encoded = encodeURIComponent(body);
+    if (encoded.length <= 8192) {
+      headers["MF-Experimental-Error-Stack-Payload"] = encoded;
+    }
+    return new Response(body, { status: 500, headers });
+  }
+}, "jsonError");
+var middleware_miniflare3_json_error_default = jsonError;
+
+// .wrangler/tmp/bundle-4k8eAD/middleware-insertion-facade.js
+var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
+  middleware_ensure_req_body_drained_default,
+  middleware_miniflare3_json_error_default
+];
+var middleware_insertion_facade_default = worker_default;
+
+// ../../wr/node_modules/wrangler/templates/middleware/common.ts
+var __facade_middleware__ = [];
+function __facade_register__(...args) {
+  __facade_middleware__.push(...args.flat());
+}
+__name(__facade_register__, "__facade_register__");
+function __facade_invokeChain__(request, env, ctx, dispatch, middlewareChain) {
+  const [head, ...tail] = middlewareChain;
+  const middlewareCtx = {
+    dispatch,
+    next(newRequest, newEnv) {
+      return __facade_invokeChain__(newRequest, newEnv, ctx, dispatch, tail);
+    }
+  };
+  return head(request, env, ctx, middlewareCtx);
+}
+__name(__facade_invokeChain__, "__facade_invokeChain__");
+function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
+  return __facade_invokeChain__(request, env, ctx, dispatch, [
+    ...__facade_middleware__,
+    finalMiddleware
+  ]);
+}
+__name(__facade_invoke__, "__facade_invoke__");
+
+// .wrangler/tmp/bundle-4k8eAD/middleware-loader.entry.ts
+var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
+  constructor(scheduledTime, cron, noRetry) {
+    this.scheduledTime = scheduledTime;
+    this.cron = cron;
+    this.#noRetry = noRetry;
+  }
+  scheduledTime;
+  cron;
+  static {
+    __name(this, "__Facade_ScheduledController__");
+  }
+  #noRetry;
+  noRetry() {
+    if (!(this instanceof ___Facade_ScheduledController__)) {
+      throw new TypeError("Illegal invocation");
+    }
+    this.#noRetry();
+  }
+};
+function wrapExportedHandler(worker) {
+  if (__INTERNAL_WRANGLER_MIDDLEWARE__ === void 0 || __INTERNAL_WRANGLER_MIDDLEWARE__.length === 0) {
+    return worker;
+  }
+  for (const middleware of __INTERNAL_WRANGLER_MIDDLEWARE__) {
+    __facade_register__(middleware);
+  }
+  const fetchDispatcher = /* @__PURE__ */ __name(function(request, env, ctx) {
+    if (worker.fetch === void 0) {
+      throw new Error("Handler does not export a fetch() function.");
+    }
+    return worker.fetch(request, env, ctx);
+  }, "fetchDispatcher");
+  return {
+    ...worker,
+    fetch(request, env, ctx) {
+      const dispatcher = /* @__PURE__ */ __name(function(type, init) {
+        if (type === "scheduled" && worker.scheduled !== void 0) {
+          const controller = new __Facade_ScheduledController__(
+            Date.now(),
+            init.cron ?? "",
+            () => {
+            }
+          );
+          return worker.scheduled(controller, env, ctx);
+        }
+      }, "dispatcher");
+      return __facade_invoke__(request, env, ctx, dispatcher, fetchDispatcher);
+    }
+  };
+}
+__name(wrapExportedHandler, "wrapExportedHandler");
+function wrapWorkerEntrypoint(klass) {
+  if (__INTERNAL_WRANGLER_MIDDLEWARE__ === void 0 || __INTERNAL_WRANGLER_MIDDLEWARE__.length === 0) {
+    return klass;
+  }
+  for (const middleware of __INTERNAL_WRANGLER_MIDDLEWARE__) {
+    __facade_register__(middleware);
+  }
+  return class extends klass {
+    #fetchDispatcher = /* @__PURE__ */ __name((request, env, ctx) => {
+      this.env = env;
+      this.ctx = ctx;
+      if (super.fetch === void 0) {
+        throw new Error("Entrypoint class does not define a fetch() function.");
+      }
+      return super.fetch(request);
+    }, "#fetchDispatcher");
+    #dispatcher = /* @__PURE__ */ __name((type, init) => {
+      if (type === "scheduled" && super.scheduled !== void 0) {
+        const controller = new __Facade_ScheduledController__(
+          Date.now(),
+          init.cron ?? "",
+          () => {
+          }
+        );
+        return super.scheduled(controller);
+      }
+    }, "#dispatcher");
+    fetch(request) {
+      return __facade_invoke__(
+        request,
+        this.env,
+        this.ctx,
+        this.#dispatcher,
+        this.#fetchDispatcher
+      );
+    }
+  };
+}
+__name(wrapWorkerEntrypoint, "wrapWorkerEntrypoint");
+var WRAPPED_ENTRY;
+if (typeof middleware_insertion_facade_default === "object") {
+  WRAPPED_ENTRY = wrapExportedHandler(middleware_insertion_facade_default);
+} else if (typeof middleware_insertion_facade_default === "function") {
+  WRAPPED_ENTRY = wrapWorkerEntrypoint(middleware_insertion_facade_default);
+}
+var middleware_loader_entry_default = WRAPPED_ENTRY;
+export {
+  Index,
+  Tournament,
+  __INTERNAL_WRANGLER_MIDDLEWARE__,
+  middleware_loader_entry_default as default
+};
+//# sourceMappingURL=worker.js.map

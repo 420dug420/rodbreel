@@ -44,6 +44,9 @@ export class Tournament {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS catches (player TEXT, name TEXT, sp INT, lb REAL, t INT, look TEXT)`);
     try { this.sql.exec(`ALTER TABLE catches ADD COLUMN released INT DEFAULT 0`); } catch {}   // player let it go (livewell limit / non-bass)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS lastHook (player TEXT PRIMARY KEY, t INT)`);
+    // daily-seed fish: which slots are fished out (shared by every player); hooks remember the slot they came from
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS caught (spot TEXT, slot INT, gen INT, at INT, PRIMARY KEY (spot, slot))`);
+    for (const c of ['spot TEXT', 'slot INT', 'gen INT', 'monster INT DEFAULT 0']) try { this.sql.exec(`ALTER TABLE hooks ADD COLUMN ${c}`); } catch {}
   }
   open(tid) { return tournamentId(Date.now()) === tid; }
 
@@ -69,6 +72,22 @@ export class Tournament {
       this.sql.exec(`INSERT INTO hooks VALUES (?,?,?,?,?,?,?,0)`, fishId, b.id, f.sp, f.cls, f.lb, f.stamina, now);
       return json({ fishId, ...f, spot: spot.id, tempF });
     }
+    // the fish at a spot right now (seeded by the tournament, minus slots still empty after a catch)
+    if (url.pathname === '/spot') return json({ fish: this.fishAt(b.tid, String(b.spotId || '')) });
+    // a player's lure drew one of those fish: remember it so /land can record the catch and empty the slot
+    if (url.pathname === '/hook') {
+      if (!this.open(b.tid)) return bad('closed', 409);
+      if (!isId(b.id)) return bad('id');
+      const last = this.sql.exec(`SELECT t FROM lastHook WHERE player=?`, b.id).toArray()[0];
+      if (last && now - last.t < 1500) return bad('slow down', 429);
+      this.sql.exec(`INSERT OR REPLACE INTO lastHook VALUES (?,?)`, b.id, now);
+      const f = this.fishAt(b.tid, String(b.spotId || '')).find(x => x.slot === (b.slot | 0));
+      if (!f) return bad('gone', 410);                              // someone else caught it first
+      const fishId = crypto.randomUUID();
+      this.sql.exec(`INSERT INTO hooks (fish_id, player, sp, cls, lb, stamina, t, landed, spot, slot, gen, monster) VALUES (?,?,?,?,?,?,?,0,?,?,?,?)`,
+        fishId, b.id, f.sp, f.cls, f.lb, f.stamina, now, String(b.spotId), f.slot, f.gen, f.monster ? 1 : 0);
+      return json({ fishId, ...f });
+    }
     if (url.pathname === '/land') {
       if (!this.open(b.tid)) return bad('closed', 409);
       const h = this.sql.exec(`SELECT * FROM hooks WHERE fish_id=? AND player=?`, b.fishId, b.id).toArray()[0];
@@ -81,7 +100,11 @@ export class Tournament {
       const look = String(b.look || '').replace(/[^a-z0-9_\/|]/g, '').slice(0, 64);
       this.sql.exec(`INSERT INTO catches (player, name, sp, lb, t, look) VALUES (?,?,?,?,?,?)`, b.id, name, h.sp, h.lb, now, look);
       await this.env.INDEX.get(this.env.INDEX.idFromName('index')).fetch(new Request('https://x/played', { method: 'POST', body: JSON.stringify({ id: b.id, tid: b.tid }) }));
-      const c = { sp: h.sp, lb: h.lb, name: SPECIES[h.sp].name, at: now };
+      const c = { sp: h.sp, lb: h.lb, name: SPECIES[h.sp].name, at: now, monster: !!h.monster };
+      if (h.spot != null) {                                         // that fish is gone for everyone until a new one moves in
+        this.sql.exec(`INSERT OR REPLACE INTO caught VALUES (?,?,?,?)`, h.spot, h.slot, (h.gen | 0) + 1, now);
+        this.broadcast({ t: 'gone', spot: h.spot, slot: h.slot });
+      }
       this.broadcast({ t: 'catch', id: b.id, who: name, ...c });
       return json({ ok: true, catch: c });
     }
@@ -89,6 +112,18 @@ export class Tournament {
     if (url.pathname === '/release') { this.sql.exec(`UPDATE catches SET released=1 WHERE player=? AND t=?`, b.id, Number(b.at) || 0); return json({ ok: true }); }
     if (url.pathname === '/board') return json(this.board(b.tid));
     return bad('route', 404);
+  }
+
+  fishAt(tid, spotId) {
+    const lakeId = lakeFor(tid), spot = spotId === 'open_water' ? OPEN_WATER : spotById(lakeId, spotId);
+    if (!spot) return [];
+    const done = new Map(this.sql.exec(`SELECT slot, gen, at FROM caught WHERE spot=?`, spot.id).toArray().map(r => [r.slot, r])), now = Date.now(), out = [];
+    for (let s = 0; s < slotsFor(spot); s++) {
+      const e = done.get(s);
+      if (e && now - e.at < REFILL_MS) continue;
+      const f = slotFish(tid, lakeId, spot, s, e ? e.gen : 0); if (f) out.push(f);
+    }
+    return out;
   }
 
   board(tid) {
@@ -117,8 +152,12 @@ export class Tournament {
   }
   webSocketMessage(ws, msg) {
     let m; try { m = JSON.parse(msg); } catch { return; }
-    if (m.t !== 'pos') return;
     const id = this.ctx.getTags(ws)[0];
+    if (m.t === 'chat') {                                           // in-game chat: relayed to everyone, no filter
+      const text = String(m.text || '').slice(0, 120); if (!text) return;
+      return this.broadcast({ t: 'chat', id, who: String(m.name || '').toUpperCase().slice(0, 12), text });
+    }
+    if (m.t !== 'pos') return;
     const out = JSON.stringify({ t: 'pos', id, name: String(m.name || '').slice(0, 12), boat: m.boat | 0, x: +m.x || 0, y: +m.y || 0, a: +m.a || 0, mode: String(m.mode || '').slice(0, 10) });
     for (const o of this.ctx.getWebSockets()) if (o !== ws) try { o.send(out); } catch {}
   }

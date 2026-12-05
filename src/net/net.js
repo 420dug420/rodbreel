@@ -26,11 +26,14 @@ export function connect() {
     const m = JSON.parse(e.data);
     if (m.t === 'pos') others.set(m.id, { ...others.get(m.id), ...m, seen: performance.now() });
     if (m.t === 'bye') others.delete(m.id);
-    if (m.t === 'catch') onCatchFeed && onCatchFeed(m);
+    if (m.t === 'catch' || m.t === 'chat') onCatchFeed && onCatchFeed(m);
+    if (m.t === 'gone') onGone && onGone(m);
   };
   ws.onclose = () => setTimeout(connect, 3000);
 }
-export let onCatchFeed = null;
+export let onCatchFeed = null, onGone = null;
+export function setGone(fn) { onGone = fn; }
+export function sendChat(text) { if (ws && ws.readyState === 1 && text) ws.send(JSON.stringify({ t: 'chat', name: state.profile.name, text: String(text).slice(0, 120) })); }
 export function setCatchFeed(fn) { onCatchFeed = fn; }
 export function sendPresence(mode) {
   if (!ws || ws.readyState !== 1) return;
@@ -46,6 +49,17 @@ export function prune() { const now = performance.now(); for (const [k, v] of ot
 // cast(): one encounter roll for where the lure landed (server decides species + weight). land(): report it landed.
 const localHooks = new Map();
 export function registerLocalHook(id, f) { localHooks.set(id, f); }
+// the day's fish at a spot: the server's list online (shared catches), the seed + this browser offline
+export async function spotFish(spot) {
+  if (online()) { try { return (await api('/spot', { tid: state.tid, spotId: spot.id })).fish; } catch { return []; } }
+  const { spotFishNow } = await import('../shared/population.js'); return spotFishNow(state.tid, state.lakeId, spot);
+}
+// a fish took interest in the lure: claim it (online the server refuses if someone else already caught it)
+export async function hookFish(spot, f) {
+  if (online()) return api('/hook', { tid: state.tid, id: state.profile.id, spotId: spot.id, slot: f.slot });
+  const fishId = 'L' + f.id + ':' + Date.now(); localHooks.set(fishId, { sp: f.sp, cls: f.cls, lb: f.lb, stamina: f.stamina, monster: f.monster });
+  return { fishId, ...f };
+}
 export async function cast({ spotId, lureIdx, color }) {
   if (online()) return api('/cast', { tid: state.tid, id: state.profile.id, spotId, lureIdx, color });
   const spot = spotById(state.lakeId, spotId) || OPEN_WATER, hour = state.localHour();

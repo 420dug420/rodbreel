@@ -9,12 +9,13 @@ import { LURES, SPOTS } from '../shared/tackle.js';
 import { spotType } from '../shared/lakes.js';
 import { minFightMs, hashStr, SPECIES } from '../shared/rules.js';
 import { interest } from '../shared/bite.js';
-import { cast, land, sendPresence, online, registerLocalHook } from '../net/net.js';
-import { variantFor, spotFishNow, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
+import { cast, land, sendPresence, online, spotFish, hookFish, setGone } from '../net/net.js';
+import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
 import { activity } from '../shared/bite.js';
 import { rng } from '../shared/rules.js';
 import { drawRear, poseAt, clipLength, eventTime } from '../players.js';
 import { topHud, meter, skyOverlay } from './hud.js';
+import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { loadScene, drawRows, drawObjects, drawFg, poke, stepObjects, shadeAt } from '../scene.js';
 import { SCENE_POOLS } from '../shared/scene_pools.js';
@@ -145,7 +146,7 @@ async function enterWater() {
   if (getImage('fx/lure_entry')) S.fx.add('lure_entry', L.x, L.d); else ripple(L.x, L.d, 1.4);
   pokeAt(L.x, L.d, 6);
   spookAt(L);                                                    // a lure landing on a fish scares it off
-  if (!online() && S.pop) return popBite(L);                     // offline: the day's real fish decide
+  if (S.pop) return popBite(L);                                   // the day's real fish decide (server-confirmed online)
   try {
     const res = await cast({ spotId: S.spot.id, lureIdx: state.lureIdx, color: state.color });
     if (!S.lure) return;
@@ -228,8 +229,10 @@ function homePoint(rr) {
   }
   return { x: 0, d: 30 };
 }
-function spawnPop() {
-  S.pop = spotFishNow(state.tid, state.lakeId, S.spot).map(f => {
+async function spawnPop() {
+  const mine = S, list = await spotFish(S.spot); if (S !== mine) return;
+  setGone(m => { if (S.spot && m.spot === S.spot.id && S.pop) S.pop = S.pop.filter(f => f.slot !== m.slot); });   // caught by someone else
+  S.pop = list.map(f => {
     const rr = rng(hashStr(state.tid + f.id)), h = homePoint(rr);
     return { ...f, home: h, x: h.x, d: h.d, vx: 0, vd: 0, t: Math.floor(rr() * 60), depth: 1 + rr() * 5, att: 0, spook: 0 };
   });
@@ -254,7 +257,7 @@ function updatePop() {
 }
 // offline encounter: the chance of an encounter is the spot's (with temperature and weather); which fish comes is
 // weighted by distance to the lure and how much that species likes the lure
-function popBite(L) {
+async function popBite(L) {
   const act = activity(S.tempF), base = (S.spot.chance || 0.3) * (0.75 + act / 140) * (WEATHER_BITE[state.weather] || 1);
   const lure = LURES[state.lureIdx], near = S.pop.filter(f => !f.spook && Math.hypot(f.x - L.x, f.d - L.d) < 40);
   if (!near.length || Math.random() >= base) return;
@@ -262,9 +265,9 @@ function popBite(L) {
   let x = Math.random() * w.reduce((a, b) => a + b, 0), f = near[0];
   for (let i = 0; i < near.length; i++) if ((x -= w[i]) < 0) { f = near[i]; break; }
   S.pop.splice(S.pop.indexOf(f), 1);
-  const fishId = 'L' + f.id + ':' + Date.now();
-  registerLocalHook(fishId, { sp: f.sp, cls: f.cls, lb: f.lb, stamina: f.stamina, monster: f.monster });
-  S.enc = { fishId, sp: f.sp, cls: f.cls, lb: f.lb, stamina: f.stamina, monster: f.monster };
+  let h; try { h = await hookFish(S.spot, f); } catch { return; }    // online: refused if it was just caught by someone else
+  if (!S.lure) { backToPop(f); return; }
+  S.enc = { fishId: h.fishId, sp: f.sp, cls: f.cls, lb: f.lb, stamina: f.stamina, monster: f.monster };
   f.att = 0; f.t = 20; f.size = 7 + f.cls * 3 + Math.min(9, f.lb * 0.8); S.fish = f;
 }
 
@@ -323,7 +326,7 @@ function updateFight() {
   if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
   if (S.tension < 0) { if (++F.slackT >= 300) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = startSurface(SPECIES[F.sp].id, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
-  if (F.d <= 6) { S.mode = 'landing'; if (F.pop) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
+  if (F.d <= 6) { S.mode = 'landing'; if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
 }
 
 function anglerPose() {
@@ -570,6 +573,7 @@ export const fishingScreen = {
     // HUD
     skyOverlay(W, U, state.weather);
     topHud(S.tempF);
+    drawFeed(6, 34, W - 40, U - 36);
     const L = S.lure, ft = S.mode === 'fight' && S.F ? Math.hypot(S.F.x, S.F.d) : L ? Math.hypot(L.x, L.d) : 0;
     if (S.mode !== 'aim') {
       box(2, H - 46, 70, 44, '#102060', '#4090e0');
