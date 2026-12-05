@@ -1,6 +1,7 @@
-import { go, run, loadImages, loadFonts } from './engine.js';
+import { go, run, loadImages, loadFonts, input } from './engine.js';
 import { WEIGH_ART, loadWeighLayout } from './weighart.js';
 import { UW_ART } from './uwfish.js';
+import { loadSounds, only } from './sound.js';
 import { SURF_BUILD_ART } from './surfacefish.js';
 import { state } from './state.js';
 import { discordIdentity } from './discord.js';
@@ -42,7 +43,9 @@ const ART = [
 ];
 
 (async function boot() {
-  await Promise.all([loadImages(ART), loadPlayers(), loadFonts(), loadWeighLayout()]);
+  await Promise.all([loadImages(ART), loadPlayers(), loadFonts(), loadWeighLayout(), loadSounds()]);
+  window.__input = input;
+  window.__onScreen = s => { if (!s.isGame) only('amb_wind', 'amb_rain'); };   // menus: ambience keeps going, reel/motor stop
   const who = await discordIdentity();
   // maptest.html → index.html#fish-<spot id>: straight into that spot's fishing scene (test profile if none yet)
   const jump = /^#fish-([a-z0-9_]+)$/.exec(location.hash || '');

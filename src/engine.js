@@ -146,6 +146,7 @@ export function go(screen, arg, opts = {}) {
     snap.getContext('2d').drawImage(ctx.canvas, 0, 0, CONFIG.W, CONFIG.H, 0, 0, CONFIG.W, CONFIG.H);
     snap.live = true;
   } else if (screen.isGame || screen === window.screens?.title || screen === window.screens?.boot) { if (snap) snap.live = false; }
+  if (window.__onScreen) window.__onScreen(screen);
   if (opts.fade) { fade = { t: 0, next: screen, arg }; return; }
   current = screen; screen.enter && screen.enter(arg);
 }

@@ -1,6 +1,7 @@
 // Main menu.
 import { ctx, text, ctext, box, panel, rule, UI, input, go, art, title, getImage, textWidth } from '../engine.js';
 import { menuBg } from '../ui.js';
+import { only } from '../sound.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LAKES } from '../shared/lakes.js';
@@ -16,7 +17,7 @@ let sel = 0;
 
 export const titleScreen = {
   menu: true,
-  enter() { sel = 0; state.refreshDay(); },
+  enter() { sel = 0; state.refreshDay(); only(); },
   update() {
     if (input.pressed.up) sel = (sel + ITEMS.length - 1) % ITEMS.length;
     if (input.pressed.down) sel = (sel + 1) % ITEMS.length;

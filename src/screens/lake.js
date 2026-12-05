@@ -10,6 +10,7 @@ import { weatherAt, spotFishNow } from '../shared/population.js';
 import { others, sendPresence, prune, connect } from '../net/net.js';
 import { topHud, speech, skyOverlay } from './hud.js';
 import { tip, maybeHint, drawRanger } from '../tutorial.js';
+import { sfx, loop } from '../sound.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { hashStr, rng } from '../shared/rules.js';
@@ -79,14 +80,17 @@ export const lakeScreen = {
     else if (input.down.down) b.v = Math.max(-0.6, b.v - 0.06);
     else b.v *= 0.985;
     const nx = b.x + Math.cos(b.a) * b.v, ny = b.y + Math.sin(b.a) * b.v;
-    if (boatOk(nx, ny)) { b.x = nx; b.y = ny; } else b.v *= -0.25;     // bump: mask already includes hull clearance
+    if (boatOk(nx, ny)) { b.x = nx; b.y = ny; } else { if (Math.abs(b.v) > 0.3) sfx('bump', { vol: Math.min(1, Math.abs(b.v) / 1.5) }); b.v *= -0.25; }     // bump: mask already includes hull clearance
     // other players' boats are solid: overlapping hulls push apart and the bump knocks your speed back
     for (const [id, o] of others) {
       if (id === state.profile.id || o.x == null) continue;
       const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy);
-      if (d > 0 && d < 22) { const px = b.x + dx / d * (22 - d), py = b.y + dy / d * (22 - d); if (boatOk(px, py)) { b.x = px; b.y = py; } b.v *= -0.3; }
+      if (d > 0 && d < 22) { const px = b.x + dx / d * (22 - d), py = b.y + dy / d * (22 - d); if (boatOk(px, py)) { b.x = px; b.y = py; } if (Math.abs(b.v) > 0.3) sfx('bump', { vol: 0.8 }); b.v *= -0.3; }
     }
     if (Math.abs(b.v) < 0.02) b.v = 0;
+    // sound: ambience (+ rain); motor idles when stopped, runs up in pitch with speed
+    loop('amb_wind', 1); loop('amb_rain', [3, 4].includes(state.weather) ? 1 : 0); loop('reel', 0); loop('reel_load', 0); loop('drag', 0);
+    { const sp = Math.min(1, Math.abs(b.v) / 2); loop('motor_idle', sp < 0.05 ? 1 : Math.max(0, 0.6 - sp)); loop('motor_run', sp < 0.05 ? 0 : 0.35 + 0.65 * sp, 0.8 + 0.4 * sp); }
     // marina slip: arm after first leaving, trigger when stopped inside
     if (!this.inSlip()) b.leftSlip = true;
     else if (b.leftSlip && b.v === 0) { b.leftSlip = false; msg = 'BACK AT THE MARINA. YOUR CATCHES ALREADY COUNT; FISH ON UNTIL 9 PM.'; msgT = 300; go(window.screens.livewell, { back: this }); return; }

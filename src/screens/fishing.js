@@ -26,6 +26,7 @@ const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
 import { drawLure, rowFor, LURE_ART, lureCentre } from '../lurewater.js';
 import { drawUwFish, uwReady, buildFor } from '../uwfish.js';
 import { tip, maybeHint, drawRanger } from '../tutorial.js';
+import { sfx, loop } from '../sound.js';
 import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
 import { silhouette, streak, streakLen, girthFor, POSE, tintedFx } from '../shadows.js';
 // B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
@@ -180,7 +181,7 @@ async function splash() {
 }
 // lure reaches water (straight from the cast, or dragged off the bank): entry ring, then the server rolls the encounter
 async function enterWater() {
-  const L = S.lure; L.onLand = false;
+  const L = S.lure; L.onLand = false; sfx('splash_s', { vol: 0.8 });
   if (getImage('fx/lure_entry')) S.fx.add('lure_entry', L.x, L.d); else ripple(L.x, L.d, 1.4);
   pokeAt(L.x, L.d, 6);
   spookAt(L);                                                    // a lure landing on a fish scares it off
@@ -245,6 +246,7 @@ function orbit(f, L, R, speed, turn) {
 const SWIM = 0.2;   // ft per frame cruising near the lure (about 12 ft/s)
 
 // surface clips: largemouth uses the build that matches its weight
+const surfStart = (F, clip, dir) => { const s = startSurface(surfId(F), clip, dir); if (s) sfx(F.lb >= 7 ? 'splash_b' : 'splash_m'); return s; };   // surface moments splash
 const surfId = F => { const id = SPECIES[F.sp].id; if (id !== 'largemouth_bass') return id; const b = 'largemouth_' + buildFor(F.lb); return surfaceReady(b) ? b : id; };
 function updateFish() {
   const f = S.fish; if (!f) return;
@@ -407,7 +409,7 @@ function updateFight() {
   else if (--F.nextRun <= 0) {
     if (F.st > F.max / 4) {                                   // runs only while it has strength left
       const St = style(F.sp); F.run = 1; F.dir = r() < 0.5 ? -1 : 1; F.runT = Math.round((60 + r() * 90) * St.len * (0.5 + 0.5 * F.st / F.max)); F.st -= F.lb > 10 ? 3 : 2;
-      if (F.lb >= 3.5 && r() < style(F.sp).jump) F.surf = startSurface(surfId(F), 'jump', F.dir);     // medium and big fish jump; small ones don't
+      if (F.lb >= 3.5 && r() < style(F.sp).jump) F.surf = surfStart(F, 'jump', F.dir);     // medium and big fish jump; small ones don't
       say(F.dir < 0 ? 'IT\'S RUNNING LEFT!' : 'IT\'S RUNNING RIGHT!', 60);
     } else F.nextRun = 120;
     if (!F.run) F.nextRun = (120 + r() * 180) / style(F.sp).run;
@@ -416,7 +418,7 @@ function updateFight() {
   if (!F.surf && !F.run && --F.surfT <= 0) {
     F.surfT = 180 + r() * 240;
     const St = style(F.sp), pick = r() * (St.shake + St.roll + 0.15);
-    if (r() < 0.45 + St.shake * 0.3) { const c = pick < St.shake ? 'head_shake' : pick < St.shake + St.roll ? 'surface_roll' : 'tail_slap'; F.surf = startSurface(surfId(F), c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
+    if (r() < 0.45 + St.shake * 0.3) { const c = pick < St.shake ? 'head_shake' : pick < St.shake + St.roll ? 'surface_roll' : 'tail_slap'; F.surf = surfStart(F, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
   }
   // A/D: the angler swings the rod to that side and leads the fish that way; heavier fish move less.
   // Strain only builds while you crank into a run (scaled by weight below) and eases whenever you don't.
@@ -452,8 +454,8 @@ function updateFight() {
   } else F.strainT = Math.max(0, (F.strainT || 0) - 2);
   S.tension = Math.round((F.strainT || 0) / 48 * 100);                 // the LINE bar shows the check coming
   if (S.tension < 0 && !input.down.A) { if (++F.slackT >= 480) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 8 s without reeling
-  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = startSurface(surfId(F), 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
-  if (F.d <= 6) { S.mode = 'landing'; if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
+  if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = surfStart(F, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
+  if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
 }
 
 function anglerPose() {
@@ -496,6 +498,12 @@ export const fishingScreen = {
   update() {
     if (!S.sc) return;
     S.frame++; if (S.msgT > 0) S.msgT--;
+    // sound: ambience (+ rain), no motor; reel while reeling, the loaded reel and the drag in a fight
+    loop('amb_wind', 1); loop('amb_rain', [3, 4].includes(state.weather) ? 1 : 0); loop('motor_idle', 0); loop('motor_run', 0);
+    loop('reel', S.mode === 'retrieve' && (input.down.A || S.fast) ? 1 : 0, S.fast ? 1.8 : 1);
+    const fighting = S.mode === 'fight' && S.F;
+    loop('reel_load', fighting && input.down.A ? 1 : 0, fighting && S.F.run ? 0.8 : 1);
+    loop('drag', fighting && S.F.run ? 0.9 : 0, fighting ? 0.85 + 0.3 * Math.min(1, style(S.F.sp).speed * S.F.tired) : 1);
     S.fx.step(); stepObjects(S.sc);
     if (S.frame % 14 === 0) {                               // glints on open water in view
       const px = S.camX + r() * VW, py = S.camY + r() * VU;
