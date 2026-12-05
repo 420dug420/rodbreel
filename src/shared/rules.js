@@ -43,12 +43,12 @@ export function tournamentId(ms) {
 }
 export function dayNumber(tid) { return Math.floor(Date.UTC(+tid.slice(0, 4), +tid.slice(5, 7) - 1, +tid.slice(8, 10)) / 86400000); }
 export function lakeFor(tid) { return RULES.lakes[dayNumber(tid) % RULES.lakes.length]; }
-export function weatherFor(tid) { return Math.floor(rng(hashStr('wx' + tid))() * 7); } // 0..6, see WEATHER
+export function weatherFor(tid) { const d = [1, 2, 3, 4, 7]; return d[Math.floor(rng(hashStr('weather:' + tid))() * d.length)]; } // start weather; population.js has the full plan
 
 // Shortest fight the server accepts (client waits at the boat until this passes).
 export const minFightMs = stamina => Math.max(2500, stamina * 120);
 
-export const WEATHER = ['clear', 'sunny', 'overcast', 'light rain', 'rain', 'windy', 'storm'];
+export const WEATHER = ['clear', 'sunny', 'overcast', 'light rain', 'rain', 'windy', 'storm', 'fog'];
 
 // ---- species ----
 // ids match the art hand-off (fishing-spots.json, assets/fish/<id>.png).

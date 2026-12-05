@@ -6,8 +6,9 @@ import { lake, loadLake, boatOk, fishOk } from '../lakemap.js';
 import { fxList } from '../fx.js';
 import { LAKES, OPEN_WATER, spotAt, spotType, SPOTS } from '../shared/lakes.js';
 import { waterTemp } from '../shared/bite.js';
+import { weatherAt, spotFishNow } from '../shared/population.js';
 import { others, sendPresence, prune, connect } from '../net/net.js';
-import { topHud, speech } from './hud.js';
+import { topHud, speech, skyOverlay } from './hud.js';
 import { makePause } from './pause.js';
 import { hashStr, rng } from '../shared/rules.js';
 
@@ -30,6 +31,7 @@ function drawBoat(x, y, a, moving, name) {
 
 // Depth finder (bottom-right): bottom depth by water layer, fish marks by the spot's odds. Stable per 16 px cell.
 const BOTTOM = [6, 14, 26];
+let sonarCache = null;
 function sonar(spot, b) {
   const x = W - 74, y = H - 66, w = 72, h = 64;
   box(x, y, w, h, '#101418', '#a0a8b0');
@@ -39,9 +41,10 @@ function sonar(spot, b) {
   const px = d => y + 4 + (d / 30) * (h - 8);
   ctx.fillStyle = '#b8c060'; ctx.fillRect(x + 4, y + 4, w - 26, px(depth) - (y + 4));
   ctx.fillStyle = '#3a1858'; ctx.fillRect(x + 4, px(depth), w - 26, y + h - 4 - px(depth));
-  const marks = Math.floor(r() * 4 * spot.chance + 0.3);
+  // fish marks: the day's real fish at this spot (daily seed), one mark each, the bigger the wider
+  if (!sonarCache || sonarCache.id !== spot.id || performance.now() - sonarCache.t > 2000) sonarCache = { id: spot.id, t: performance.now(), fish: spotFishNow(state.tid, state.lakeId, spot) };
   ctx.fillStyle = '#e03020';
-  for (let i = 0; i < marks; i++) ctx.fillRect(x + 8 + r() * (w - 36), px(1 + r() * (depth - 2)), 3, 2);
+  sonarCache.fish.forEach((f, i) => { const q = rng(hashStr(f.id)); ctx.fillRect(x + 8 + q() * (w - 36), px(1 + q() * (depth - 2)), f.lb > 6 ? 5 : 3, 2); });
   [0, 10, 20, 30].forEach(d => text(String(d), x + w - 18, px(d) - 4, '#e08020'));
 }
 
@@ -60,6 +63,7 @@ export const lakeScreen = {
   temp() { return waterTemp(state.lakeId, this.spot(), state.localHour(), state.weather, state.tid); },
   inSlip() { const r = LAKES[state.lakeId].ret, b = state.boat; return b.x >= r[0] && b.y >= r[1] && b.x < r[0] + r[2] && b.y < r[1] + r[3]; },
   update() {
+    state.weather = weatherAt(state.tid, state.localHour());
     if (!lake.img) return;
     const b = state.boat;
     if (pause.update()) { sendPresence('idle'); return; }
@@ -103,6 +107,7 @@ export const lakeScreen = {
     // shoreline cover + tree crowns sit above the boats (hand-off layer order)
     if (lake.over) ctx.drawImage(lake.over, Math.round(cam.x), Math.round(cam.y), W, H, 0, 0, W, H);
     for (const [id, o] of others) if (id !== state.profile.id && o.name) { const sx = Math.round(o.x - cam.x), sy = Math.round(o.y - cam.y); text(o.name, sx - o.name.length * 3 + 1, sy - 25, '#000'); text(o.name, sx - o.name.length * 3, sy - 26, '#fff'); }
+    skyOverlay(W, H, state.weather, state.boat.x - cam.x, state.boat.y - cam.y);
     topHud(this.temp());
     art(`ui/weather_${state.weather}`, 4, 16, (x, y) => { ctx.fillStyle = state.weather < 2 ? '#f06020' : '#a0a8b0'; ctx.beginPath(); ctx.arc(x + 10, y + 10, 8, 0, Math.PI * 2); ctx.fill(); });
     const mins = state.minutesToClose();

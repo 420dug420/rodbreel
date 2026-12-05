@@ -45,6 +45,7 @@ export function prune() { const now = performance.now(); for (const [k, v] of ot
 // ---- fish ----
 // cast(): one encounter roll for where the lure landed (server decides species + weight). land(): report it landed.
 const localHooks = new Map();
+export function registerLocalHook(id, f) { localHooks.set(id, f); }
 export async function cast({ spotId, lureIdx, color }) {
   if (online()) return api('/cast', { tid: state.tid, id: state.profile.id, spotId, lureIdx, color });
   const spot = spotById(state.lakeId, spotId) || OPEN_WATER, hour = state.localHour();
@@ -59,7 +60,7 @@ export async function cast({ spotId, lureIdx, color }) {
 export async function land(fishId) {
   if (online()) return api('/land', { tid: state.tid, id: state.profile.id, name: state.profile.name, look: `${state.profile.look.head}|${state.profile.look.outfit}`, fishId });
   const f = localHooks.get(fishId); localHooks.delete(fishId);
-  const c = { sp: f.sp, lb: f.lb, name: SPECIES[f.sp].name, at: Date.now() };
+  const c = { sp: f.sp, lb: f.lb, name: SPECIES[f.sp].name, at: Date.now(), monster: !!f.monster };
   const all = JSON.parse(localStorage.getItem('bassgame.local.' + state.tid) || '[]'); all.push(c);
   try { localStorage.setItem('bassgame.local.' + state.tid, JSON.stringify(all)); } catch {}
   return { ok: true, catch: c };

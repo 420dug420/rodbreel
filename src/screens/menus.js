@@ -122,7 +122,7 @@ export const livewellScreen = {
     LW.list.forEach((c, i) => { text(`${i + 1}. ${SPECIES[c.sp].name}`, 56, 44 + i * 22); text(`${scoreLb(c).toFixed(1)} LBS`, W - 120, 44 + i * 22, isBass(c.sp) ? '#f0d060' : '#80c0ff'); });
     text(`TOTAL ${state.total().toFixed(1)} LBS`, 56, 170, '#80ff80');
     text(`UP TO ${RULES.scoreFish} BASS COUNT. TIES: BIGGEST BASS.`, 56, 214, '#c0c0c0');
-    text(`${state.catches.length} CAUGHT TODAY, ${state.catches.filter(c => c.released).length} RELEASED`, 56, 228, '#c0c0c0');
+    text(`${state.catches.length} CAUGHT TODAY, ${state.catches.filter(c => c && c.released).length} RELEASED`, 56, 228, '#c0c0c0');
   },
 };
 

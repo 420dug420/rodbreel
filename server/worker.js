@@ -56,12 +56,12 @@ function tournamentId(ms) {
 }
 function dayNumber(tid) { return Math.floor(Date.UTC(+tid.slice(0, 4), +tid.slice(5, 7) - 1, +tid.slice(8, 10)) / 86400000); }
 function lakeFor(tid) { return RULES.lakes[dayNumber(tid) % RULES.lakes.length]; }
-function weatherFor(tid) { return Math.floor(rng(hashStr('wx' + tid))() * 7); } // 0..6, see WEATHER
+function weatherFor(tid) { const d = [1, 2, 3, 4, 7]; return d[Math.floor(rng(hashStr('weather:' + tid))() * d.length)]; } // start weather; population.js has the full plan
 
 // Shortest fight the server accepts (client waits at the boat until this passes).
 const minFightMs = stamina => Math.max(2500, stamina * 120);
 
-const WEATHER = ['clear', 'sunny', 'overcast', 'light rain', 'rain', 'windy', 'storm'];
+const WEATHER = ['clear', 'sunny', 'overcast', 'light rain', 'rain', 'windy', 'storm', 'fog'];
 
 // ---- species ----
 // ids match the art hand-off (fishing-spots.json, assets/fish/<id>.png).
@@ -189,7 +189,7 @@ const CLASS_ODDS = [[0.80, 0.17, 0.03], [0.74, 0.21, 0.05], [0.68, 0.25, 0.07], 
 function waterTemp(lakeId, spot, hour, weather, tid) {
   const base = LAKES[lakeId].temps[spotLayer(spot)] * 0.4;
   const day = (rng(hashStr('t' + tid))() - 0.5) * 6;
-  const sun = [2, 3, -1, -2, -3, 0, -4][weather];
+  const sun = [2, 3, -1, -2, -3, 0, -4, -1][weather] ?? 0;
   const diurnal = Math.sin(((hour - 9) / 24) * Math.PI * 2) * 3;
   return Math.round((base + day + sun + diurnal) * 10) / 10;
 }

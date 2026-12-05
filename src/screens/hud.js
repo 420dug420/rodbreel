@@ -13,6 +13,26 @@ export function clock() {
   const h12 = ((p.h + 11) % 12) + 1;
   return `${h12}:${String(p.min).padStart(2, '0')}${p.h < 12 ? 'A' : 'P'}`;
 }
+// light through the day (real Toronto clock, tournament runs to 9 PM) + fog. cx, cy: clear spot (boat) in fog.
+let skyT = 0, skyHr = 12;
+export function skyOverlay(w, h, weather, cx = null, cy = null) {
+  if (Date.now() - skyT > 15000) { const t = localParts(Date.now()); skyHr = t.h + t.min / 60; skyT = Date.now(); }   // clock read every 15 s
+  const hr = skyHr;
+  // [hour, r, g, b, alpha]: dawn warm, midday clear, evening gold, dusk blue
+  const K = [[5, 255, 150, 90, 0.18], [8, 255, 220, 180, 0], [16, 255, 220, 180, 0], [19, 255, 160, 70, 0.14], [21, 60, 70, 140, 0.28], [24, 30, 40, 90, 0.4]];
+  let a = K[0], b = K[0];
+  for (let i = 0; i < K.length - 1; i++) if (hr >= K[i][0] && hr < K[i + 1][0]) { a = K[i]; b = K[i + 1]; }
+  if (hr < 5) { a = b = [0, 30, 40, 90, 0.4]; }
+  const f = a === b ? 0 : (hr - a[0]) / (b[0] - a[0]), mix = j => a[j] + (b[j] - a[j]) * f, al = mix(4);
+  if (al > 0.005) { ctx.fillStyle = `rgba(${mix(1) | 0},${mix(2) | 0},${mix(3) | 0},${al.toFixed(3)})`; ctx.fillRect(0, 0, w, h); }
+  if (weather === 7) {                                                         // fog: thick except near the boat
+    if (cx == null) { ctx.fillStyle = 'rgba(200,208,212,0.35)'; ctx.fillRect(0, 0, w, h); return; }
+    const g = ctx.createRadialGradient(cx, cy, 40, cx, cy, 170);
+    g.addColorStop(0, 'rgba(200,208,212,0.05)'); g.addColorStop(1, 'rgba(200,208,212,0.85)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+}
+
 export function topHud(tempF) {
   text(`${tempF.toFixed(1)}F`, 4, 4, '#e0f0ff');
   const c = clock(); text(c, CONFIG.W - c.length * 6 - 4, 4, '#e0f0ff');

@@ -1,5 +1,6 @@
 // Player profile (saved locally) and today's session state.
 import { recordLureLost, touchDay } from './records.js';
+import { weatherAt } from './shared/population.js';
 import { isBass, tournamentId, lakeFor, weatherFor, localParts, RULES, scoreLb } from './shared/rules.js';
 
 const KEY = 'bassgame.profile.v1';
@@ -14,7 +15,7 @@ export const state = {
   refreshDay() {
     this.tid = tournamentId(Date.now());
     this.lakeId = lakeFor(this.tid);
-    this.weather = weatherFor(this.tid);
+    this.weather = weatherAt(this.tid, this.localHour());           // daily seed (population.js); can change mid-day
     touchDay(this.tid, tournamentId(Date.now() - 86400000));   // daily streak
   },
   localHour() { return localParts(Date.now()).h; },
@@ -35,7 +36,7 @@ export const state = {
   // today's catches (server keeps the authoritative copy); best N shown as livewell
   catches: [],
   // livewell: kept (not released) bass, heaviest first; the player releases one when a 6th comes in
-  kept() { return this.catches.filter(c => !c.released && isBass(c.sp)).sort((a, b) => b.lb - a.lb); },
+  kept() { return this.catches.filter(c => c && !c.released && isBass(c.sp)).sort((a, b) => b.lb - a.lb); },
   livewell() { return this.kept().slice(0, RULES.scoreFish); },
   total() { return Math.round(this.livewell().reduce((s, c) => s + scoreLb(c), 0) * 10) / 10; },
 };

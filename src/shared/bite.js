@@ -8,7 +8,7 @@ import { LAKES, CLASS_ODDS, spotById, spotType, spotLayer } from './lakes.js';
 export function waterTemp(lakeId, spot, hour, weather, tid) {
   const base = LAKES[lakeId].temps[spotLayer(spot)] * 0.4;
   const day = (rng(hashStr('t' + tid))() - 0.5) * 6;
-  const sun = [2, 3, -1, -2, -3, 0, -4][weather];
+  const sun = [2, 3, -1, -2, -3, 0, -4, -1][weather] ?? 0;
   const diurnal = Math.sin(((hour - 9) / 24) * Math.PI * 2) * 3;
   return Math.round((base + day + sun + diurnal) * 10) / 10;
 }
