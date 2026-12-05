@@ -1,6 +1,6 @@
 // Caught fish, tackle box, livewell, weigh-in.
 import { ctx, text, ctext, box, panel, UI, input, go, art, wrap, title as header } from '../engine.js';
-import { drawLure } from '../lurewater.js';
+import { drawLure, lureCentre } from '../lurewater.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, COLORS } from '../shared/tackle.js';
@@ -115,8 +115,9 @@ export const tackleScreen = {
       panel(x, y, 74, 74);
       if (on) { ctx.strokeStyle = UI.hi; ctx.lineWidth = 1; ctx.strokeRect(x + 4.5, y + 4.5, 65, 65); }
       // the lure's own sprite (side-on heading row 2), wiggling when selected; greyed when none left
-      ctx.save(); if (!left) ctx.globalAlpha = 0.35;
-      if (!drawLure(L.id, x + 37, y + 33, 2, on, { air: true, scale: 2 })) { ctx.fillStyle = '#c04040'; ctx.fillRect(x + 24, y + 28, 26, 10); }
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 3, y + 3, 68, 68); ctx.clip(); if (!left) ctx.globalAlpha = 0.35;
+      const [ox, oy] = lureCentre(L.id, 2);
+      if (!drawLure(L.id, Math.round(x + 37 - ox * 3), Math.round(y + 31 - oy * 3), 2, on, { air: true, scale: 3 })) { ctx.fillStyle = '#c04040'; ctx.fillRect(x + 24, y + 28, 26, 10); }
       ctx.restore();
       ctext(L.name.slice(0, 11), x + 37, y + 58, on ? UI.hi : UI.cream);
       text(`X${left}`, x + 54, y + 7, left ? UI.hi : '#ff4040');

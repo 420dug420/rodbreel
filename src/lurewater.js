@@ -46,3 +46,15 @@ export function drawLure(lureId, x, y, row, moving, { depthFt = 0, water = null,
   ctx.drawImage(cell(img, row, col, air ? 0 : Math.round(mix * 100) / 100, air ? null : water, false), sx, sy, s, s);
   return true;
 }
+
+// Centre of the opaque pixels in a heading row's first frame, relative to the cell centre (for centring in a tile)
+const bounds = new Map();
+export function lureCentre(lureId, row) {
+  const name = LURE_ART[lureId], img = name && getImage(`lurewater/${name}`); if (!img) return [0, 0];
+  const key = name + row; if (bounds.has(key)) return bounds.get(key);
+  const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, row * 48, 48, 48, 0, 0, 48, 48);
+  const d = g.getImageData(0, 0, 48, 48).data; let x0 = 48, y0 = 48, x1 = -1, y1 = -1;
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (d[(y * 48 + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const r = x1 < 0 ? [0, 0] : [(x0 + x1 + 1) / 2 - 24, (y0 + y1 + 1) / 2 - 24]; bounds.set(key, r); return r;
+}
