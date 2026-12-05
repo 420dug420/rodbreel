@@ -49,6 +49,14 @@ const ART = [
     history.replaceState(null, '', location.pathname);
     if (spot) { go(fishingScreen, { spot, tempF: 70 }, { fade: true }); run(); return; }
   }
+  // test.html: straight to the lake (no logo, menu or angler creation); Esc → Quit comes back to the lake
+  if (window.__TEST) {
+    if (!state.profile) state.saveProfile({ id: 'test-' + Math.random().toString(36).slice(2, 8), name: 'TESTER', look: defaultLook(0) });
+    if (!state.profile.look) state.saveProfile({ ...state.profile, look: defaultLook(0) });
+    window.screens.title = lakeScreen;
+    try { state.catches = await myCatches(); } catch {}
+    go(lakeScreen, {}); run(); return;
+  }
   if (!state.profile) { go(bootScreen, { next: createScreen, arg: who || {} }); run(); return; }
   if (!state.profile.look) state.saveProfile({ ...state.profile, look: defaultLook(0) });   // profiles from before the roster
   if (who && state.profile.id !== who.id) state.saveProfile({ ...state.profile, id: who.id });
