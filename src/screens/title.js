@@ -15,6 +15,7 @@ const PX = OX + 150, PY = OY + 166, PW = 166, ROW = 22;
 let sel = 0;
 
 export const titleScreen = {
+  menu: true,
   enter() { sel = 0; state.refreshDay(); },
   update() {
     if (input.pressed.up) sel = (sel + ITEMS.length - 1) % ITEMS.length;

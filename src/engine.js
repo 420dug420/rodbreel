@@ -103,12 +103,12 @@ export function title(str, cx, y, color = '#f0d060', size = 20, striped = false)
 // Panels share the main-menu look: dark frame, gold inner line, deep green fill.
 // Old blue-bordered calls get the panel look; boxes given other colours keep them.
 export const UI = { frame: '#271b18', gold: '#bb8549', fill: 'rgba(20,39,43,0.94)', rule: '#3c5a52', cream: '#efe3c2', dim: '#9fb0a4', hi: '#f0d060' };
-export function panel(x, y, w, h, fill = UI.fill) {
+// Menus draw their boxes as frames only (no backdrop) so the scene shows through; the HUD keeps a fill.
+function ring(x, y, w, h, t, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, t); ctx.fillRect(x, y + h - t, w, t); ctx.fillRect(x, y + t, t, h - 2 * t); ctx.fillRect(x + w - t, y + t, t, h - 2 * t); }
+export function panel(x, y, w, h, fill = (current && current.menu) ? null : UI.fill) {
   x = Math.round(x); y = Math.round(y);
-  ctx.fillStyle = UI.frame; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = UI.gold; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-  ctx.fillStyle = UI.frame; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
-  ctx.fillStyle = fill; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(x + 3, y + 3, w - 6, h - 6); }
+  ring(x, y, w, h, 2, UI.frame); ring(x + 2, y + 2, w - 4, h - 4, 1, UI.gold); ring(x + 3, y + 3, w - 6, h - 6, 1, UI.frame);
 }
 export function rule(x, y, w) { ctx.fillStyle = UI.rule; ctx.fillRect(Math.round(x), Math.round(y), w, 1); }
 export function box(x, y, w, h, fill = '#102060', border = '#4090e0') {
@@ -125,7 +125,17 @@ export function wrap(str, max) {
 // ---------- screens ----------
 let current = null, fade = null;    // fade: { t, next, arg }
 export const currentScreen = () => current;
+// Leaving the lake or fishing scene for a menu freezes the scene so the menu draws over it (ui.js menuBg).
+let snap = null;
+export let snapping = false;
+export const sceneSnap = () => snap;
 export function go(screen, arg, opts = {}) {
+  if (current && current.isGame && !screen.isGame) {
+    snapping = true; try { current.draw && current.draw(); } finally { snapping = false; }   // scene only, no HUD
+    snap = snap || document.createElement('canvas'); snap.width = CONFIG.W; snap.height = CONFIG.H;
+    snap.getContext('2d').drawImage(ctx.canvas, 0, 0, CONFIG.W, CONFIG.H, 0, 0, CONFIG.W, CONFIG.H);
+    snap.live = true;
+  } else if (screen.isGame || screen === window.screens?.title || screen === window.screens?.boot) { if (snap) snap.live = false; }
   if (opts.fade) { fade = { t: 0, next: screen, arg }; return; }
   current = screen; screen.enter && screen.enter(arg);
 }

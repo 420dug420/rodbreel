@@ -1,5 +1,5 @@
 // Menu backgrounds. Style from ?bg= (marina | stage | lake | water) for comparing; default marina.
-import { ctx, getImage } from './engine.js';
+import { ctx, getImage, sceneSnap } from './engine.js';
 import { CONFIG } from './config.js';
 
 const W = CONFIG.W, H = CONFIG.H;
@@ -18,9 +18,11 @@ function shade(top, bottom) {
 }
 
 export function menuBg(style = BG_STYLE) {
+  const snap = sceneSnap();
+  if (snap && snap.live && style !== 'stage') { ctx.drawImage(snap, 0, 0); ctx.fillStyle = 'rgba(6,14,18,0.35)'; ctx.fillRect(0, 0, W, H); return; }   // in game: menu over the scene
   ctx.fillStyle = '#0a1418'; ctx.fillRect(0, 0, W, H);
   const t = Date.now() / 1000;
-  if (style === 'marina' && getImage('startup/marina')) { cover(getImage('startup/marina')); shade(0.55, 0.8); return; }
+  if (style === 'marina' && getImage('startup/marina')) { cover(getImage('startup/marina')); shade(0.35, 0.6); return; }
   if (style === 'stage' && getImage('weighin/stage/marina')) { cover(getImage('weighin/stage/marina')); shade(0.5, 0.78); return; }
   const lake = typeof window !== 'undefined' && window.__lakeImg && window.__lakeImg();
   if (style === 'lake' && lake) {                      // the lake map drifting slowly under a dark wash

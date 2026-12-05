@@ -1,5 +1,5 @@
 // Overhead lake: drive the boat on the hand-off map, see other anglers, read the spot, open the menu, cast.
-import { ctx, text, box, input, go, art, getImage, panel, UI } from '../engine.js';
+import { ctx, text, box, input, go, art, getImage, panel, UI, snapping } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { lake, loadLake, boatOk, fishOk } from '../lakemap.js';
@@ -50,6 +50,7 @@ function sonar(spot, b) {
 }
 
 export const lakeScreen = {
+  isGame: true,
   async enter() {
     pause = pause || makePause(this, 'cast'); pause.open = false;
     if (loaded !== state.lakeId) {
@@ -115,6 +116,7 @@ export const lakeScreen = {
     if (lake.over) ctx.drawImage(lake.over, Math.round(cam.x), Math.round(cam.y), W, H, 0, 0, W, H);
     for (const [id, o] of others) if (id !== state.profile.id && o.name) { const sx = Math.round(o.x - cam.x), sy = Math.round(o.y - cam.y); text(o.name, sx - o.name.length * 3 + 1, sy - 25, '#000'); text(o.name, sx - o.name.length * 3, sy - 26, '#fff'); }
     skyOverlay(W, H, state.weather, state.boat.x - cam.x, state.boat.y - cam.y);
+    if (snapping) return;
     topHud(this.temp());
     drawFeed(6, 34, W - 90, H - 110);
     art(`ui/weather_${state.weather}`, 4, 22, (x, y) => { ctx.fillStyle = state.weather < 2 ? '#f06020' : '#a0a8b0'; ctx.beginPath(); ctx.arc(x + 10, y + 10, 8, 0, Math.PI * 2); ctx.fill(); });

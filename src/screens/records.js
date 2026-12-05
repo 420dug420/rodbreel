@@ -14,6 +14,7 @@ const PAGES = ['TODAY', 'GUIDE', 'TROPHIES', 'LIFETIME', 'AWARDS'];
 let P = null;
 
 export const recordsScreen = {
+  menu: true,
   enter({ back } = {}) {
     P = { back, page: 0, rank: null, of: 0 };
     leaderboard(state.tid).then(b => {

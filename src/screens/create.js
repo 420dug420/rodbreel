@@ -15,6 +15,7 @@ const typed = e => {
 };
 
 export const createScreen = {
+  menu: true,
   enter(defaults = {}) {
     const n = Math.floor(Math.random() * P.roster.roster.length), look = defaults.look || defaultLook(n);
     hi = P.heads.findIndex(h => h.key === look.head); oi = P.outfits.findIndex(o => o.key === look.outfit);

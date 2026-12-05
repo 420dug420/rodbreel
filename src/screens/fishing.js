@@ -2,7 +2,7 @@
 // The angler stands in a bottom panel. When the lure leaves the panel, a black line splits the screen and the
 // upper view scrolls up the scene to follow the lure (then the fish). Cast distance = cast power.
 // Fish logic (ROM-derived): interest sum → attitude ladder (60/90) → strike roll → 1 s hookset → stamina-limited runs.
-import { ctx, text, ctext, box, input, go, art, getImage, hasArt, panel, title, UI } from '../engine.js';
+import { ctx, text, ctext, box, input, go, art, getImage, hasArt, panel, title, UI, snapping } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, SPOTS } from '../shared/tackle.js';
@@ -353,6 +353,7 @@ function tensionMeter(ft) {
 }
 
 export const fishingScreen = {
+  isGame: true,
   enter(arg = {}) {
     pause = pause || makePause(this, 'lake'); pause.open = false;
     if (arg.resume && S) { reset(); return; }
@@ -556,7 +557,7 @@ export const fishingScreen = {
     ctx.restore();
     // no fishing line drawn (as in the original): rod + tension meter carry the fight
     // aim + power
-    if (S.mode === 'aim') {
+    if (S.mode === 'aim' && !snapping) {
       const ax = W / 2 + Math.sin(S.aim) * 80, ay = U - 10 - Math.cos(S.aim) * 50;
       ctx.strokeStyle = '#f0d060'; ctx.beginPath(); ctx.moveTo(W / 2, U + 6); ctx.lineTo(ax, ay); ctx.stroke();
       ctx.fillStyle = '#f0d060'; ctx.fillRect(ax - 2, ay - 2, 5, 5);
@@ -572,6 +573,7 @@ export const fishingScreen = {
     }
     // HUD
     skyOverlay(W, U, state.weather);
+    if (snapping) return;
     topHud(S.tempF);
     drawFeed(6, 34, W - 40, U - 36);
     const L = S.lure, ft = S.mode === 'fight' && S.F ? Math.hypot(S.F.x, S.F.d) : L ? Math.hypot(L.x, L.d) : 0;

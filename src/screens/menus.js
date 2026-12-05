@@ -88,6 +88,7 @@ export const caughtScreen = {
 // ---------------- tackle box ----------------
 let T = { sel: 0, page: 0, pickColor: false, csel: 0, back: null };
 export const tackleScreen = {
+  menu: true,
   enter({ back }) { T = { sel: state.lureIdx % 8, page: Math.floor(state.lureIdx / 8), pickColor: false, csel: state.color, back }; },
   update() {
     if (T.pickColor) {
@@ -128,6 +129,7 @@ export const tackleScreen = {
 // ---------------- livewell ----------------
 let LW = { back: null, list: [] };
 export const livewellScreen = {
+  menu: true,
   async enter({ back }) { LW = { back, list: state.livewell() }; try { state.catches = await myCatches(); LW.list = state.livewell(); } catch {} },
   update() { if (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap) go(LW.back, { resume: true }); },
   draw() {
@@ -144,6 +146,7 @@ export const livewellScreen = {
 // ---------------- weigh-in / leaderboard ----------------
 let WI = null;
 export const weighinScreen = {
+  menu: true,
   async enter({ tid, live, back, results }) {
     WI = { tid, live, back, rows: null, t: 0, results, phase: 'board' };
     try { const b = results || await leaderboard(tid); WI.rows = b.rows; WI.closed = b.closed; WI.bonus = b.bonus; } catch { WI.rows = []; }
