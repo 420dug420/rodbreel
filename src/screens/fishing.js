@@ -21,7 +21,7 @@ import { loadScene, drawRows, drawObjects, drawFg, poke, stepObjects, shadeAt } 
 import { SCENE_POOLS } from '../shared/scene_pools.js';
 import { fxList } from '../fx.js';
 // 3 hard fade steps (SNES colour-math feel): faint = deep / cruising, half = closing on the lure, solid = hooked
-const FADE = [0.3, 0.55, 0.9];
+const FADE = [0.55, 0.75, 0.95];
 const fadeStep = f => FADE[f.att >= 2 || f.depth < 3 ? 1 : 0];
 import { drawLure, rowFor, LURE_ART, lureCentre } from '../lurewater.js';
 import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
@@ -182,6 +182,7 @@ async function enterWater() {
   if (getImage('fx/lure_entry')) S.fx.add('lure_entry', L.x, L.d); else ripple(L.x, L.d, 1.4);
   pokeAt(L.x, L.d, 6);
   spookAt(L);                                                    // a lure landing on a fish scares it off
+  if (S.pop) recruitFollowers(L, 0.45);
   if (S.pop) return popBite(L);                                   // the day's real fish decide (server-confirmed online)
   try {
     const res = await cast({ spotId: S.spot.id, lureIdx: state.lureIdx, color: state.color });
@@ -216,21 +217,41 @@ function fishThink(f) {
 
 // heading for drawing: follows the velocity, but holds the last one when the fish is nearly still (no spinning in place)
 function headingOf(f) {
+  if (f.h != null) { const a = Math.atan2(Math.sin(f.h) * k(f.d), Math.cos(f.h) || 0.0001); f.ang = a; return a; }
   const v = Math.hypot(f.vx, f.vd);
   if (v > 0.02 || f.ang == null) { const a = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001)); f.ang = f.ang == null ? a : f.ang + Math.atan2(Math.sin(a - f.ang), Math.cos(a - f.ang)) * 0.25; }
   return f.ang;
 }
+// Swimming: a heading that turns at a limited rate and a speed that eases, so fish move in arcs (never snap).
+// orbit(): circle a point at radius R, the angle running round so the fish sweeps past and comes back.
+function steer(f, tx, td, speed, turn) {
+  if (f.h == null) f.h = Math.atan2(f.vx || 0.001, f.vd || 0.001);
+  if (f.spd == null) f.spd = Math.hypot(f.vx, f.vd);
+  const want = Math.atan2(tx - f.x, td - f.d), dh = Math.atan2(Math.sin(want - f.h), Math.cos(want - f.h));
+  f.h += Math.max(-turn, Math.min(turn, dh));
+  f.spd += (speed - f.spd) * 0.08;
+  f.vx = Math.sin(f.h) * f.spd; f.vd = Math.cos(f.h) * f.spd;
+}
+function orbit(f, L, R, speed, turn) {
+  if (f.orb == null) { f.orb = Math.atan2(f.x - L.x, f.d - L.d); f.orbDir = Math.random() < 0.5 ? -1 : 1; f.orbR = R * (0.7 + Math.random() * 0.6); }
+  f.orb += f.orbDir * speed / Math.max(2, f.orbR) * 0.9;
+  if (Math.random() < 0.004) f.orbDir = -f.orbDir;                 // now and then it swings back the other way
+  steer(f, L.x + Math.sin(f.orb) * f.orbR, L.d + Math.cos(f.orb) * f.orbR, speed, turn);
+}
+const SWIM = 0.2;   // ft per frame cruising near the lure (about 12 ft/s)
+
 function updateFish() {
   const f = S.fish; if (!f) return;
-  if (--f.t <= 0) { f.t = 50 + Math.floor(r() * 80); fishThink(f); if (f.att === 0) { f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
+  if (--f.t <= 0) { f.t = 50 + Math.floor(r() * 80); fishThink(f); if (f.att === 0) { f.h = null; f.orb = null; f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
   const L = S.lure;
   if (f.att > 0 && L) {
     // steer toward the lure (or a spot just behind it) instead of snapping: ease off near the target so it
     // never overshoots and flips round, and turn gradually
-    const sp = [0, 0.08, 0.2, 0.55][f.att], tx = L.x - f.x, td = L.d + (f.att === 2 ? 4 : 0) - f.d, m = Math.hypot(tx, td) || 1;
-    const want = f.att === 3 ? sp : Math.min(sp, Math.max(0, m - 1.5) * 0.12);
-    const turn = f.att === 3 ? 0.3 : 0.06;
-    f.vx += (tx / m * want - f.vx) * turn; f.vd += (td / m * want - f.vd) * turn;
+    // interested: circles the lure in wide arcs, tighter as it gets keen; striking: darts straight in
+    const m = Math.hypot(L.x - f.x, L.d - f.d);
+    if (f.att === 3) steer(f, L.x, L.d, 0.5, 0.2);
+    else if (m > 16) steer(f, L.x, L.d, SWIM * 1.2, 0.07);
+    else orbit(f, L, f.att === 2 ? 3 : 5, SWIM, 0.1);
     f.depth += Math.sign(L.depth - f.depth) * 0.08;
     if (f.att === 3 && m < 2 && S.mode === 'retrieve') { const bt = BITES[S.biteType = pickBite(S.enc.sp)]; S.mode = 'bite'; S.window = bt.window; S.hookHold = 0; say(bt.msg, 60); if (S.biteType !== 'tap') S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
   }
@@ -292,8 +313,24 @@ function spookAt(L) {
     f.vx = ox / m * 0.7; f.vd = od / m * 0.7; f.spook = 90; f.home = homePoint(Math.random);   // swims off to another part
   }
 }
-function updatePop() {
+// Other fish nearby come and look too: up to 3 of the day's fish swirl round the lure for a while, crossing
+// each other in arcs, then drift back home. Good lure work keeps them coming.
+function recruitFollowers(L, chance) {
+  const now = (S.pop || []).filter(f => f.follow).length;
   for (const f of S.pop || []) {
+    if (now >= 3) break;
+    if (f.follow || f.spook > 0 || Math.hypot(f.x - L.x, f.d - L.d) > 40 || Math.random() > chance) continue;
+    f.follow = 240 + Math.floor(Math.random() * 360); f.orb = null; f.h = null;
+  }
+}
+function updatePop() {
+  const L = S.lure, live = L && S.mode === 'retrieve' && !L.onLand;
+  if (live && S.frame % 60 === 0) recruitFollowers(L, 0.15 + S.rhythm / 100);
+  for (const f of S.pop || []) {
+    if (f.follow) {
+      if (!live || S.fast || --f.follow <= 0) { f.follow = 0; f.orb = null; f.h = null; f.t = 0; f.vx *= 0.5; f.vd *= 0.5; }
+      else { orbit(f, L, 4.5, SWIM, 0.1); f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx)); continue; }
+    }
     if (f.spook > 0) { f.spook--; if (f.spook === 0) { f.vx = 0; f.vd = 0; } }
     else if (--f.t <= 0) {                                       // wander around its home
       f.t = 40 + Math.floor(Math.random() * 90);
@@ -520,9 +557,14 @@ export const fishingScreen = {
     for (const f of [...(S.decoys || []), ...(S.pop || [])]) {
       const p = toScreen(f.x, f.d); if (!p.vis) continue;
       const ang = headingOf(f);
-      if (!(--f.poseT > 0)) { f.pose = Math.hypot(f.vx, f.vd) > 0.05 ? (f.flee ? POSE.STRAIGHT : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = f.flee ? 8 : 16; f.water = waterAt(p.x, p.y); }
-      const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d) * 0.8), 'deep', f.sp, f.water);
-      ctx.save(); ctx.globalAlpha = FADE[f.att ? 1 : 0] * shadeMul(p) * (f.flee ? Math.max(0, 1 - f.flee / 90) : 1);
+      const turn = f.prevAng == null ? 0 : Math.atan2(Math.sin(ang - f.prevAng), Math.cos(ang - f.prevAng)); f.prevAng = ang; f.turn = (f.turn || 0) * 0.85 + turn;
+      if (!(--f.poseT > 0)) {
+        if (Math.abs(f.turn) > 0.3) { f.pose = Math.abs(f.turn) > 0.6 ? POSE.HOOK : POSE.CURVE; f.side = Math.sign(f.turn); f.poseT = 8; }   // bends into its turns
+        else { f.pose = Math.hypot(f.vx, f.vd) > 0.05 ? (f.flee ? POSE.STRAIGHT : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = f.flee ? 8 : 14; }
+        f.water = waterAt(p.x, p.y);
+      }
+      const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d)), 'deep', f.sp, f.water);
+      ctx.save(); ctx.globalAlpha = FADE[f.att || f.follow ? 1 : 0] * shadeMul(p) * (f.flee ? Math.max(0, 1 - f.flee / 90) : 1);
       ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore();
     }
     // fish: pale see-through streak in 4 snapped poses (look taken from the original, our drawing)
@@ -540,7 +582,7 @@ export const fishingScreen = {
             else { f.pose = moving ? (f.att > 1 ? POSE.CURVE : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = moving ? 14 + (f.att > 1 ? -6 : 0) : 30; }
           }
           if (f.poseT % 10 === 0 || !f.water) f.water = waterAt(p.x, p.y);
-          const st = streak(f.pose, f.side, ang, streakLen(S.enc.lb, persp(f.d) * 0.8), 'deep', S.enc.sp, f.water);
+          const st = streak(f.pose, f.side, ang, streakLen(S.enc.lb, persp(f.d)), 'deep', S.enc.sp, f.water);
           ctx.save(); ctx.globalAlpha = fadeStep(f) * shadeMul(p);
           ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore();
         }
@@ -581,7 +623,7 @@ export const fishingScreen = {
       const end = toScreen(L.x, L.d, lift);
       const crank = LURES[state.lureIdx].id === 'crank' && _img('fx/crankbait');
       // F: mid-flight the lure is nearer the camera → drawn bigger (up to 2.5× at the top of the arc), whole-pixel steps
-      const big = S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1;
+      const big = 1.75 * (S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1);   // drawn large enough to read, like the original
       // heading from screen movement; water sampled every 10 frames under the lure
       const gnd = { x: sceneX(L.x, L.d), y: sceneY(L.d) };    // heading from travel in scene space (no arc lift, no camera)
       // slow reels move < 1 px a frame, so measure from an anchor and re-anchor every 1.5 px

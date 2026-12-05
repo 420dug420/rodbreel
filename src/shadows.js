@@ -75,7 +75,8 @@ export const POSE = { STRAIGHT: 0, SLIGHT: 1, CURVE: 2, HOOK: 3, CURL: 4 };
 const TONES = { deep: ['#5f8088', '#86a8ae'], hooked: ['#9cc060', '#d8f098'] };   // [edge, core]
 const BEND = [0, 0.35, 0.9, 2.7, 5.6];                                                // total bend, radians
 
-export function streakLen(lb, scale = 1) { return Math.round(Math.min(84, Math.max(30, 30 + lb * 3.2)) * scale); }
+// fish length in scene px: big, readable shadows (a 3 lb bass is about a fifth of the view wide, as in the original)
+export function streakLen(lb, scale = 1) { return Math.round(Math.min(120, Math.max(70, 70 + lb * 7)) * scale); }
 
 // returns { c, hx, hy }: canvas plus the head's pixel position in it
 export function streak(pose, side, angle, len, tone = 'hooked', sp = null, water = null) {
@@ -146,7 +147,7 @@ export function maskStreak(sp, pose, side, angle, len, water) {
   const w = water.map(v => v & 0xF0), key = `${sheet.src}|${pose}|${side}|${step}|${len}|${w}`;
   let t = tinted.get(key); if (t) return t;
   const { S, m } = shape(sheet, pose, side, step, len);
-  const body = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.65 * 170 / 255)), core = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.65));
+  const body = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.6)), core = w.map((v, j) => Math.round(v + (TINT[j] - v) * 0.85));   // pale, glowing body
   const img = new ImageData(S, S), px = img.data;
   for (let i = 0; i < m.length; i++) if (m[i]) { const c = m[i] === 2 ? core : body, o = i * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255; }
   const c = canvas(S, S); c.getContext('2d').putImageData(img, 0, 0);
