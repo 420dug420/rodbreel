@@ -9,7 +9,7 @@ const P = 'fish_uw/largemouth/';
 export const BUILDS = ['standard', 'heavy', 'trophy'];
 const CLIP = { cruise: { n: 4, ms: [100, 100, 100, 100], loop: true }, turn_left: { n: 8, ms: [60, 60, 60, 90, 60, 60, 60, 90] }, turn_right: { n: 8, ms: [60, 60, 60, 90, 60, 60, 60, 90] } };
 const DEPTH = { mixShallow: 0.24, mixDeep: 0.78, opShallow: 0.87, opDeep: 0.55 };
-const MASTER_LEN = 123, STEPS = 32;
+const MASTER_LEN = 123, STEPS = 64;   // 64 headings: turns read as smooth, not stepped
 export const UW_ART = BUILDS.flatMap(b => Object.keys(CLIP).map(c => `${P}${b}/${c}-master`));
 
 export const buildFor = lb => lb < 3.5 ? 'standard' : lb < 7 ? 'heavy' : 'trophy';
@@ -28,7 +28,14 @@ function frameOf(f, turn, now) {
   return [a.clip, 0];
 }
 
-const cache = new Map();
+const cache = new Map(), shadows = new WeakMap();
+function shadowOf(c) {
+  let s = shadows.get(c); if (s) return s;
+  s = document.createElement('canvas'); s.width = c.width; s.height = c.height;
+  const g = s.getContext('2d'); g.filter = 'blur(2px)'; g.drawImage(c, 0, 0); g.filter = 'none';
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = '#061418'; g.fillRect(0, 0, s.width, s.height);
+  shadows.set(c, s); return s;
+}
 function cell(build, clip, frame, step, len, water, depthK) {
   const w = water ? water.map(v => v & 0xF0) : [32, 64, 48], dk = Math.round(depthK * 4) / 4;
   const key = `${build}|${clip}|${frame}|${step}|${len}|${w}|${dk}`;
@@ -58,11 +65,19 @@ function cell(build, clip, frame, step, len, water, depthK) {
 // turn: recent heading change (radians, + = right). alpha: extra fade (interest).
 export function drawUwFish(f, lb, x, y, angle, len, depthFt, water, turn = 0, alpha = 1) {
   const build = f.build || (f.build = buildFor(lb));
+  // tail beats faster the faster it swims (slow lazy fin when hovering); the body sways with the beat
+  const sp = Math.hypot(f.vx || 0, f.vd || 0);
+  if (!f.uwFixed) f.uwRate = Math.max(0.45, Math.min(2.2, 0.3 / (sp + 0.08)));
+  f.sway = (f.sway || Math.random() * 6) + 0.16 / (f.uwRate || 1);
+  angle += Math.sin(f.sway) * 0.07;
   const [clip, frame] = frameOf(f, turn, performance.now());
   const step = ((Math.round(angle / (Math.PI * 2 / STEPS)) % STEPS) + STEPS) % STEPS;
   const dk = Math.max(0, Math.min(1, (depthFt || 0) / 10));
   const c = cell(build, clip, frame, step, Math.round(len / 4) * 4, water, dk); if (!c) return false;
   const op = (DEPTH.opShallow + (DEPTH.opDeep - DEPTH.opShallow) * dk) * alpha;
+  // soft shadow on the bottom, offset more the higher the fish swims above it: the fish sits IN the water
+  const sh = shadowOf(c), off = Math.round(3 + (1 - dk) * 7);
+  ctx.save(); ctx.globalAlpha = op * 0.35; ctx.drawImage(sh, Math.round(x - sh.width / 2 + off * 0.6), Math.round(y - sh.height / 2 + off)); ctx.restore();
   ctx.save(); ctx.globalAlpha = op; ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); ctx.restore();
   return true;
 }

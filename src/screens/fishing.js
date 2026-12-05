@@ -583,7 +583,12 @@ export const fishingScreen = {
           S.biting = true; popBite(L, (S.rhythm + frogBonus()) / 40).finally(() => { S.biting = false; });
         }
       }
-      if (!input.down.A && !S.fast) { S.idle++; if (!L.onLand) L.depth = Math.min(S.bottom, L.depth + lure.sink / 60); }
+      if (!input.down.A && !S.fast) {
+        S.idle++;
+        // stop reeling: floating divers (crankbait, minnow — they only go down while pulled) float slowly back up;
+        // weighted lures keep sinking
+        if (!L.onLand) L.depth = lure.sink <= 0.5 && lure.depth > 0 ? Math.max(0, L.depth - 0.5 / 60) : Math.min(S.bottom, L.depth + lure.sink / 60);
+      }
       if (lure.depth === 0 && lure.sink === 0) L.depth = 0;
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
@@ -676,7 +681,7 @@ export const fishingScreen = {
             // otherwise nose toward the boat, being led in
             const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
             const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want)));
-            F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA)); F.uwRate = 0.6;
+            F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA)); F.uwRate = 0.5; F.uwFixed = true;
             drawUwFish(F, F.lb, p.x, p.y, F.angS, streakLen(F.lb, s), 1, F.water, dA, shadeMul(p));
           } else {
           const st = streak(F.pose, F.side, F.ang, streakLen(F.lb, s), 'hooked', F.sp, F.water, girthFor(F.lb));

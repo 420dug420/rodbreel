@@ -2,14 +2,23 @@
 // change speed (playbackRate); one-shots vary pitch a little. Sound starts after the first key or tap (browser rule).
 // M mutes (remembered). MP3 adds silent padding at both ends, so loops trim it off and loop on the real audio.
 const FILES = ['amb_wind', 'amb_rain', 'reel', 'reel_load', 'drag', 'motor_idle', 'motor_run', 'bump', 'splash_s', 'splash_m', 'splash_b'];
-const VOL = { amb_wind: 0.8, amb_rain: 0.8, reel: 0.7, reel_load: 0.8, drag: 0.8, motor_idle: 0.7, motor_run: 0.7, bump: 0.9, splash_s: 0.8, splash_m: 0.9, splash_b: 1 };
-let ac = null, master = null, buf = {}, loops = {}, muted = false;
-try { muted = localStorage.getItem('bassgame.mute') === '1'; } catch {}
+const VOL = { amb_wind: 0.4, amb_rain: 0.45, reel: 0.7, reel_load: 0.8, drag: 0.8, motor_idle: 0.32, motor_run: 0.32, bump: 0.9, splash_s: 0.8, splash_m: 0.9, splash_b: 1 };
+let ac = null, master = null, sfxBus = null, musicBus = null, buf = {}, loops = {}, muted = false;
+let vols = { sfx: 0.8, music: 0.7 };                 // Esc → SOUND sliders, remembered
+try { muted = localStorage.getItem('bassgame.mute') === '1'; Object.assign(vols, JSON.parse(localStorage.getItem('bassgame.vol') || '{}')); } catch {}
+export const getVolume = k => vols[k];
+export function setVolume(k, v) {
+  vols[k] = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
+  try { localStorage.setItem('bassgame.vol', JSON.stringify(vols)); } catch {}
+  const bus = k === 'music' ? musicBus : sfxBus; if (bus) bus.gain.setTargetAtTime(vols[k], ac.currentTime, 0.05);
+}
 
 function ctx() {
   if (ac) return ac;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.7; master.connect(ac.destination);
+  ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ac.destination);
+  sfxBus = ac.createGain(); sfxBus.gain.value = vols.sfx; sfxBus.connect(master);
+  musicBus = ac.createGain(); musicBus.gain.value = vols.music; musicBus.connect(master);
   return ac;
 }
 // trim MP3 encoder padding (near-silent samples at the ends) so a loop has no gap
@@ -29,7 +38,7 @@ const unlock = () => { const c = ctx(); if (c && c.state !== 'running') c.resume
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', e => {
     unlock();
-    if (e.code === 'KeyM' && !(window.__input && window.__input.chatOpen)) { muted = !muted; try { localStorage.setItem('bassgame.mute', muted ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(muted ? 0 : 0.7, ac.currentTime, 0.05); }
+    if (e.code === 'KeyM' && !(window.__input && window.__input.chatOpen)) { muted = !muted; try { localStorage.setItem('bassgame.mute', muted ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.05); }
   });
   window.addEventListener('pointerdown', unlock);
 }
@@ -37,7 +46,7 @@ export const isMuted = () => muted;
 // music: an <audio> element routed through the same master volume (so M mutes it)
 export function connectMusic(el) {
   const c = ctx(); if (!c) return;
-  try { const src = c.createMediaElementSource(el); const g = c.createGain(); g.gain.value = 0.85; src.connect(g); g.connect(master); } catch {}
+  try { const src = c.createMediaElementSource(el); const g = c.createGain(); g.gain.value = 0.85; src.connect(g); g.connect(musicBus); } catch {}
 }
 
 // one-shot. opts: { vol, pitch } — pitch varies ±4% by default
@@ -46,7 +55,7 @@ export function sfx(name, opts = {}) {
   const src = c.createBufferSource(); src.buffer = s.b;
   src.playbackRate.value = (opts.pitch || 1) * (0.96 + Math.random() * 0.08);
   const g = c.createGain(); g.gain.value = (VOL[name] || 1) * (opts.vol ?? 1);
-  src.connect(g); g.connect(master); src.start(0, s.span[0]);
+  src.connect(g); g.connect(sfxBus); src.start(0, s.span[0]);
 }
 // loop channel: loop(name, vol, rate) keeps it playing at that volume / speed (call every frame or when it changes);
 // loop(name, 0) fades it out and stops it
@@ -56,7 +65,7 @@ export function loop(name, vol = 1, rate = 1) {
   if (vol <= 0) { if (L && !L.stopping) { L.stopping = true; L.g.gain.setTargetAtTime(0, c.currentTime, 0.12); setTimeout(() => { try { L.src.stop(); } catch {} }, 700); delete loops[name]; } return; }
   if (!L) {
     const src = c.createBufferSource(); src.buffer = s.b; src.loop = true; src.loopStart = s.span[0]; src.loopEnd = s.span[1];
-    const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(master);
+    const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(sfxBus);
     src.start(0, s.span[0] + Math.random() * (s.span[1] - s.span[0]) * (name.startsWith('amb') ? 1 : 0));   // ambience starts at a random point
     L = loops[name] = { src, g, vol: -1, rate: -1 };
   }
