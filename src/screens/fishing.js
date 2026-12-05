@@ -254,6 +254,7 @@ function updateFish() {
     if (--f.leaving <= 0) { if (f.slot != null) backToPop(f, true); S.fish = null; S.enc = null; }
     return;
   }
+  if (S.mode === 'nibble' || S.mode === 'bite') { f.vx = 0; f.vd = 0; return; }   // on the lure
   if (f.att === 0 && --f.t <= 0) { f.t = 40 + Math.floor(r() * 60); fishThink(f); if (f.att === 0) { f.h = null; f.orb = null; f.vx = (r() - 0.5) * 0.2; f.vd = (r() - 0.5) * 0.2; } }
   // Interested → it sizes the lure up for 2.5-4 s. Worked the right way it gets keen and strikes; worked wrong
   // (or reeled to the boat, or fast-reeled) it gives up and leaves. No endless following.
@@ -261,11 +262,13 @@ function updateFish() {
     const work = S.rhythm + frogBonus();
     if (work >= 20) f.good++; else f.bad++;
     if (f.att === 1 && f.good > 60 && f.good > f.bad) { f.att = 2; say('IT\'S INTERESTED...', 50); }
-    if (--f.judge <= 0 || L.d < 16 || S.fast || L.onLand) {
-      if (f.att === 2 && f.good > f.bad && L.d >= 14 && !S.fast) { f.att = 3; f.strikeT = 120; }
-      else return leaveFish(f);
-    }
+    // keen (att 2): every half second a strike roll, likelier the better the work; a lure that isn't moving
+    // gets no strike (except the frog, which is meant to sit). ROM: ~12% rolls, skipped when the lure is slow.
+    const moving = S.idle < 30 || workOf(LURES[state.lureIdx].id) === 'still';
+    if (f.att === 2 && f.judge % 30 === 0 && moving && L.d >= 14 && !S.fast && r() < 0.08 + 0.17 * Math.min(1, work / 40)) { f.att = 3; f.strikeT = 120; }
+    else if (--f.judge <= 0 || L.d < 16 || S.fast || L.onLand) return leaveFish(f);
   }
+  if (f.att === 2 && !L) return leaveFish(f);
   if (f.att === 3 && --f.strikeT <= 0) return leaveFish(f);        // missed its chance
   if (f.att > 0 && L) {
     // steer toward the lure (or a spot just behind it) instead of snapping: ease off near the target so it
@@ -276,7 +279,7 @@ function updateFish() {
     else if (m > 16) steer(f, L.x, L.d, SWIM * 1.2, 0.07);
     else orbit(f, L, f.att === 2 ? 3 : 5, SWIM, 0.1);
     f.depth += Math.sign(L.depth - f.depth) * 0.08;
-    if (f.att === 3 && m < 2 && S.mode === 'retrieve') { const bt = BITES[S.biteType = pickBite(S.enc.sp)]; S.mode = 'bite'; S.window = bt.window; S.hookHold = 0; say(bt.msg, 60); if (S.biteType !== 'tap') S.fx.add('strike', L.x, L.d); S.fx.add('ring', L.x, L.d); }
+    if (f.att === 3 && m < 2 && S.mode === 'retrieve') { S.mode = 'nibble'; S.window = 40 + Math.floor(r() * 60); say('NIBBLE... KEEP HOLDING REEL', 60); S.fx.add('ring', L.x, L.d); f.vx = 0; f.vd = 0; }
   }
   f.d = Math.max(8, Math.min(MAXFT_() - 4, f.d + f.vd)); f.x = Math.max(-halfWidth(f.d), Math.min(halfWidth(f.d), f.x + f.vx));
 }
@@ -293,7 +296,7 @@ function spawnDecoys(L, n, res) {
   }
 }
 function updateDecoys() {
-  const L = S.lure, scatter = !L || S.mode === 'bite' || S.mode === 'fight' || S.mode === 'landing';
+  const L = S.lure, scatter = !L || S.mode === 'bite' || S.mode === 'nibble' || S.mode === 'fight' || S.mode === 'landing';
   for (const f of S.decoys || []) {
     if (scatter && !f.flee) { const ox = L ? f.x - L.x : f.x, od = L ? f.d - L.d : 1, m = Math.hypot(ox, od) || 1; f.vx = ox / m * 0.6; f.vd = od / m * 0.6; f.flee = 1; }
     if (f.flee) f.flee++;
@@ -434,7 +437,19 @@ function updateFight() {
   if (dT > 0) dT *= Math.max(0.1, Math.min(1.1, (F.lb - 1) / 7));    // small fish barely strain the line; 8 lb+ at full
   S.tension = Math.max(reeling ? 0 : -20, S.tension + dT / 60);   // reeling keeps the line tight (no slack)
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
-  if (S.tension >= 100) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
+  // Line check (ROM style): while you crank and the fish is pulling (a run), a counter runs; every 48 frames
+  // (0.8 s) it rolls — the line holds ~78% of the time for an 8 lb fish, almost always for small ones.
+  // A failed check either snaps the line (lure lost; likelier the heavier the fish) or the fish shakes free.
+  if (reeling && F.run) {
+    if (++F.strainT >= 48) {
+      F.strainT = 0;
+      if (r() < 0.22 * Math.max(0.05, Math.min(1.1, (F.lb - 1) / 7))) {
+        if (r() < Math.min(0.75, 0.25 + F.lb / 16)) { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
+        return reset('IT SHOOK FREE. YOU KEPT THE LURE.');
+      }
+    }
+  } else F.strainT = Math.max(0, (F.strainT || 0) - 2);
+  S.tension = Math.round((F.strainT || 0) / 48 * 100);                 // the LINE bar shows the check coming
   if (S.tension < 0 && !input.down.A) { if (++F.slackT >= 480) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 8 s without reeling
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = startSurface(surfId(F), 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } if (!S.msgT) say('IT\'S THRASHING AT THE BOAT!', 60); return; }
   if (F.d <= 6) { S.mode = 'landing'; if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
@@ -560,10 +575,13 @@ export const fishingScreen = {
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { say('IT DROPPED IN THE WATER.', 60); enterWater(); }
       if (L.d <= 4 || input.pressed.B) reset();
+    } else if (S.mode === 'nibble') {
+      // the lure stops while it mouths it; let go of reel and it may spit it (ROM: ~22% per release)
+      if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; if (S.fish) leaveFish(S.fish); say('IT SPIT IT OUT.', 60); }
+      else if (--S.window <= 0) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; say('BITE! HOOK IT (S)', 60); S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
     } else if (S.mode === 'bite') {
-      if (input.down.down || input.pointer?.tap) { if (++S.hookHold >= (BITES[S.biteType] || BITES.pull).hold || input.pointer?.tap) hookset(); }   // hold S to set the hook
-      else S.hookHold = 0;
-      if (S.mode === 'bite' && --S.window <= 0) { say('MISSED IT!'); if (S.fish) { S.fish.att = 0; S.fish.vd = 1; } S.mode = 'retrieve'; }
+      if (input.pressed.down || input.pointer?.tap) hookset();     // ROM: one second to set the hook
+      if (S.mode === 'bite' && --S.window <= 0) { say('TOO LATE. IT LET GO.'); if (S.fish) leaveFish(S.fish); S.mode = 'retrieve'; }
     } else if (S.mode === 'fight') updateFight();
     updateFish(); updateDecoys(); updatePop();
     state.weather = weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
@@ -687,7 +705,7 @@ export const fishingScreen = {
         if (s.clip === 'jump') F.x += reentryPx(s, s.scale || 1) / k(F.d);
         F.surf = null; F.poseT = 0;
         if (s.clip === 'jump' && s.frames > 10 && !s.okAny) { state.loseLure(LURES[state.lureIdx].id); reset('IT JUMPED AND SNAPPED THE LINE!'); }
-        else if (s.clip === 'head_shake' && s.frames > 10 && !s.okAny) S.tension += 15 * Math.max(0.1, Math.min(1.1, (F.lb - 1) / 7));   // shake: costs strain, no instant snap
+        else if (s.clip === 'head_shake' && s.frames > 10 && !s.okAny && r() < 0.22 * Math.max(0.05, Math.min(1.1, (F.lb - 1) / 7))) reset('IT SHOOK FREE. YOU KEPT THE LURE.');   // shake with the rod wrong: one line check, can only shake free
       } else {
         const p = toScreen(F.x, F.d);
         if (!s.scale) s.scale = Math.max(0.75, Math.min(1.5, Math.round(streakLen(F.lb, persp(F.d)) / profileLen(s.id) * 4) / 4));
@@ -738,8 +756,8 @@ export const fishingScreen = {
       ctx.restore(); }
     ctext(LURES[state.lureIdx].name.slice(0, 11), W - 38, H - 14, UI.cream);
     { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 22, H - 41, n ? UI.hi : '#ff4040'); }
-    if (['retrieve', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
-    if (S.mode === 'bite') title('STRIKE! HOLD S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
+    if (['retrieve', 'nibble', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
+    if (S.mode === 'bite') title('HOOK IT! PRESS S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
     if (S.msgT > 0 && S.msg) chip(S.msg, W / 2, 40, UI.hi, 'c');
     pause.draw();
   },
