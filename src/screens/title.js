@@ -2,6 +2,7 @@
 import { ctx, text, ctext, box, panel, rule, UI, input, go, art, title, getImage, textWidth } from '../engine.js';
 import { menuBg } from '../ui.js';
 import { only } from '../sound.js';
+import { stopTheme, firstLaunch } from '../music.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LAKES } from '../shared/lakes.js';
@@ -25,7 +26,7 @@ export const titleScreen = {
     if (input.pressed.A) this.choose();
   },
   choose() {
-    if (sel === 0) go(window.screens.lake, {}, { fade: true });
+    if (sel === 0) { if (!firstLaunch()) stopTheme(1800); go(window.screens.lake, {}, { fade: true }); }   // first launch: the theme plays on
     if (sel === 1) go(window.screens.records, { back: this }, { fade: true });
   },
   draw() {

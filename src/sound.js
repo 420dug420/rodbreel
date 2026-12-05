@@ -34,6 +34,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', unlock);
 }
 export const isMuted = () => muted;
+// music: an <audio> element routed through the same master volume (so M mutes it)
+export function connectMusic(el) {
+  const c = ctx(); if (!c) return;
+  try { const src = c.createMediaElementSource(el); const g = c.createGain(); g.gain.value = 0.85; src.connect(g); g.connect(master); } catch {}
+}
 
 // one-shot. opts: { vol, pitch } — pitch varies ±4% by default
 export function sfx(name, opts = {}) {

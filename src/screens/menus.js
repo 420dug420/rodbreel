@@ -11,6 +11,7 @@ import { recordCatch } from '../records.js';
 import { drawFront } from '../players.js';
 import { menuBg } from '../ui.js';
 import { tip } from '../tutorial.js';
+import { playTheme, stopTheme } from '../music.js';
 import { lake } from '../lakemap.js';
 import { variantFor, hasArtFor, weighReady, drawCatchScene, drawWeighScene } from '../weighart.js';
 
@@ -161,6 +162,7 @@ export const weighinScreen = {
   menu: true,
   async enter({ tid, live, back, results }) {
     WI = { tid, live, back, rows: null, t: 0, results, phase: 'board' };
+    if (!live) playTheme(true);                                  // the theme plays over the weigh-in results
     try { const b = results || await leaderboard(tid); WI.rows = b.rows; WI.closed = b.closed; WI.bonus = b.bonus; } catch { WI.rows = []; }
     // results show opens on the scale: the winner's biggest bass, then the board
     if (!live && WI.rows.length && WI.rows[0].big > 0 && weighReady()) { WI.phase = 'scale'; WI.t = 0; WI.variant = variantFor(WI.rows[0].big, WI.tid + WI.rows[0].id); }
@@ -170,6 +172,7 @@ export const weighinScreen = {
     if (WI.phase === 'scale') { if (WI.t > 100 && (input.pressed.A || input.pointer?.tap)) { WI.phase = 'board'; WI.t = 0; } return; }
     if (WI.t > 30 && (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap)) {
       if (!WI.live) ackWeighIn(WI.tid);
+      if (!WI.live) stopTheme(1500);
       go(WI.back || window.screens.lake, { resume: true });
     }
   },
