@@ -41,7 +41,7 @@ function trimmed(b) {
 export async function loadSounds() {
   const c = ctx(); if (!c) return;
   await Promise.all(FILES.map(async n => {
-    try { const r = await fetch(`assets/sfx/${n}.mp3`); const b = await c.decodeAudioData(await r.arrayBuffer()); buf[n] = { b, span: trimmed(b) }; } catch {}
+    try { const r = await fetch(`assets/sfx/${n}.mp3${window.__V ? '?v=' + window.__V : ''}`); const b = await c.decodeAudioData(await r.arrayBuffer()); buf[n] = { b, span: trimmed(b) }; } catch {}
   }));
 }
 const unlock = () => { const c = ctx(); if (c && c.state !== 'running') c.resume(); };

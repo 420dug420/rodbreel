@@ -54,7 +54,7 @@ export async function loadImages(names) {
     const img = new Image();
     img.onload = () => { images[n] = img; res(); };
     img.onerror = () => res();                 // missing art → placeholder
-    img.src = `assets/${n}.png`;
+    img.src = `assets/${n}.png${window.__V ? '?v=' + window.__V : ''}`;   // ?v from tools/stamp.mjs: fresh files after a push
   })));
 }
 export function art(name, x, y, placeholder, opts = {}) {
