@@ -1,4 +1,5 @@
-// Cloudflare Worker (free tier) — build with: node tools/build-worker.mjs → server/worker.js (paste that into the dashboard).
+// Cloudflare Worker (free tier), deployed as "rodbreel" → https://rodbreel.420dirtydoug420.workers.dev
+// Build with: node tools/build-worker.mjs → server/worker.js, then upload (Cloudflare connector or dashboard).
 // Bindings (wrangler.toml or dashboard): Durable Object classes Tournament + Index (SQLite-backed).
 //
 // Routes

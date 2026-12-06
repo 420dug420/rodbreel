@@ -1,7 +1,7 @@
 // Edit these to match your art and server.
 export const CONFIG = {
   W: 384, H: 288,            // internal resolution = lake.json camera viewport (art hand-off)
-  WORKER_URL: '',            // e.g. 'https://bassgame.<you>.workers.dev' — empty = offline mode (local leaderboard)
+  WORKER_URL: 'https://rodbreel.420dirtydoug420.workers.dev',   // the project's Cloudflare worker (free plan); '' = offline mode
   PRESENCE_HZ: 5,            // position updates per second sent to the server
   DEBUG: false,
 };
