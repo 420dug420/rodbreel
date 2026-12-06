@@ -577,11 +577,13 @@ export const fishingScreen = {
       // spit it (ROM: ~22% per release)
       nibbleCreep();
       // holding S (rod up) through the nibble works it: the chance it really takes the lure ramps from 25% to 75%
-      // over 1.5 s of holding; otherwise it stays at 25%. A miss = it lets go.
+      // over 1.5 s of holding; otherwise it stays at 25%. Small bass take it far more readily. A miss = it lets go.
       if (input.down.down) S.nibHold = (S.nibHold || 0) + 1;
       if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; fishGoes(S.fish); }
       else if (--S.window <= 0) {
-        const take = 0.25 + 0.5 * Math.min(1, (S.nibHold || 0) / 90);
+        const base = 0.25 + 0.5 * Math.min(1, (S.nibHold || 0) / 90), lb = S.enc ? S.enc.lb : 8;
+        const small = Math.max(0, Math.min(1, (8 - lb) / 7));       // 1 lb and under: 90%, easing pound by pound to the normal odds at 8 lb
+        const take = base + (0.9 - base) * small;
         if (r() < take) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
         else { S.mode = 'retrieve'; fishGoes(S.fish); }
       }
