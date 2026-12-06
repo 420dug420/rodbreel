@@ -5,11 +5,18 @@ import { getVolume, setVolume } from '../sound.js';
 import { CONFIG } from '../config.js';
 
 const W = CONFIG.W;
-const LABEL = { cast: 'CAST', lake: 'LAKE', lures: 'LURES', catch: 'CATCH', info: 'INFO', sound: 'SOUND', quit: 'QUIT' };
+const LABEL = { cast: 'CAST', lake: 'LAKE', lures: 'LURES', catch: 'CATCH', info: 'INFO', sound: 'SOUND', reset: 'RESET', quit: 'QUIT' };
+
+// wipe every saved key of this game and reload, so it starts exactly like a first launch
+function resetAll() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('bassgame')) localStorage.removeItem(k); } catch {}
+  try { sessionStorage.clear(); } catch {}
+  location.reload();
+}
 
 export function makePause(owner, first) {        // first: 'cast' on the lake, 'lake' while fishing
-  const m = { open: false, sel: 0, vol: false, vrow: 0 };
-  m.items = () => [first, 'lures', 'catch', 'info', 'sound', 'quit'];
+  const m = { open: false, sel: 0, vol: false, vrow: 0, confirm: false };
+  m.items = () => [first, 'lures', 'catch', 'info', 'sound', 'reset', 'quit'];
   const x0 = () => W / 2 - (m.items().length * 52) / 2;
   m.update = () => {
     if (!m.open) { if (input.pressed.MENU) { m.open = true; m.sel = 0; return true; } return false; }
@@ -19,6 +26,11 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
       if (input.pressed.left) setVolume(k, getVolume(k) - 0.1);
       if (input.pressed.right) setVolume(k, getVolume(k) + 0.1);
       if (input.pressed.MENU || input.pressed.B || input.pressed.A) m.vol = false;
+      return true;
+    }
+    if (m.confirm) {                               // RESET: Z wipes everything and relaunches, Esc backs out
+      if (input.pressed.A) resetAll();
+      if (input.pressed.MENU || input.pressed.B) m.confirm = false;
       return true;
     }
     const it = m.items();
@@ -38,9 +50,19 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
     if (item === 'info') go(window.screens.weighin, { tid: window.__tid(), live: true, back: owner });
     if (item === 'quit') go(window.screens.title, {}, { fade: true });
     if (item === 'sound') { m.open = true; m.vol = true; m.vrow = 0; }
+    if (item === 'reset') { m.open = true; m.confirm = true; }
   }
   m.draw = () => {
     if (!m.open) return;
+    if (m.confirm) {
+      const pw = 240, px = W / 2 - pw / 2, py = 30;
+      panel(px, py, pw, 70, '#2b1414');
+      ctext('RESET THE GAME?', W / 2, py + 9, UI.hi);
+      ctext('CLEARS YOUR SAVE, TIPS AND SETTINGS', W / 2, py + 28, UI.cream);
+      ctext('AND STARTS LIKE THE FIRST LAUNCH', W / 2, py + 40, UI.cream);
+      ctext('Z RESET     ESC CANCEL', W / 2, py + 56, UI.dim);
+      return;
+    }
     if (m.vol) {
       const pw = 220, px = W / 2 - pw / 2, py = 30;
       panel(px, py, pw, 86, '#14272b');
