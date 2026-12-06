@@ -283,6 +283,14 @@ function takeChance(f) {
   const I = interest(f.sp, f.cls || 0, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm + frogBonus() });
   return I >= 90 ? 0.9 : I >= 60 ? 0.5 : 0.1;
 }
+// while a fish is on the lure (nibble / bite): reel creeps it in at ~0.7 ft/s, the fish follows head first,
+// swishes now and then and takes a little line
+function nibbleCreep() {
+  const L = S.lure, f = S.fish; if (!L || !f) return;
+  if (input.down.A && L.d > 6) { const m = Math.hypot(L.x, L.d) || 1, st = 0.012; L.x -= L.x / m * st; L.d -= L.d / m * st; }
+  f.x += (L.x - f.x) * 0.2; f.d += (L.d + 0.6 - f.d) * 0.2;           // head on the lure
+  if (S.frame >= (S.swishAt || 0)) { sfx('swish', { vol: 0.5 + r() * 0.4, pitch: 0.9 + r() * 0.3 }); S.swishAt = S.frame + 30 + Math.floor(r() * 35); pokeAt(L.x, L.d, 1.5); }
+}
 function onLure(f) {                                 // ROM kind 3: on the lure, 1 s to set the hook
   const L = S.lure;
   S.pop.splice(S.pop.indexOf(f), 1);
@@ -478,7 +486,8 @@ export const fishingScreen = {
     loop('reel', S.mode === 'retrieve' && (input.down.A || S.fast) ? 1 : 0, S.fast ? 1.8 : 1);
     const fighting = S.mode === 'fight' && S.F;
     loop('reel_load', fighting && input.down.A ? 1 : 0, fighting && S.F.run ? 0.8 : 1);
-    loop('drag', fighting && S.F.run ? 0.9 : 0, fighting ? 0.85 + 0.3 * Math.min(1, S.F.tired) : 1);
+    const mouthing = S.mode === 'nibble' || S.mode === 'bite';         // a fish on the lure takes a little line
+    loop('drag', fighting && S.F.run ? 0.9 : mouthing ? 0.35 : 0, fighting ? 0.85 + 0.3 * Math.min(1, S.F.tired) : mouthing ? 0.7 : 1);
     S.fx.step(); stepObjects(S.sc);
     if (S.frame % 14 === 0) {                               // glints on open water in view
       const px = S.camX + r() * VW, py = S.camY + r() * VU;
@@ -562,10 +571,13 @@ export const fishingScreen = {
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { enterWater(); }
       if (L.d <= 4 || input.pressed.B) reset();
     } else if (S.mode === 'nibble') {
-      // the lure stops while it mouths it; let go of reel and it may spit it (ROM: ~22% per release)
+      // it mouths the lure: you can still reel, very slowly, and the fish comes with it; let go of reel and it may
+      // spit it (ROM: ~22% per release)
+      nibbleCreep();
       if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; fishGoes(S.fish); }
       else if (--S.window <= 0) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
     } else if (S.mode === 'bite') {
+      nibbleCreep();
       // ROM: one second to set the hook
       if (input.pressed.down || input.pointer?.tap) hookset();
       else if (--S.window <= 0) { fishGoes(S.fish); S.mode = 'retrieve'; }
@@ -620,7 +632,9 @@ export const fishingScreen = {
             else { f.pose = moving ? POSE.SLIGHT : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = moving ? 14 : 30; }
           }
           if (f.poseT % 10 === 0 || !f.water) f.water = waterAt(p.x, p.y);
-          if (!(uwReady(SPECIES[S.enc.sp].id) && drawUwFish(f, S.enc.lb, p.x, p.y, ang, streakLen(S.enc.lb, persp(f.d)), f.depth, f.water, f.turn, shadeMul(p)))) {
+          const shake = S.mode === 'nibble' || S.mode === 'bite' ? 1 : 0;   // mouthing the lure: a slight shiver
+          const jx = shake * (r() - 0.5) * 1.4, jy = shake * (r() - 0.5) * 1.4, ja = shake * (r() - 0.5) * 0.12;
+          if (!(uwReady(SPECIES[S.enc.sp].id) && drawUwFish(f, S.enc.lb, p.x + jx, p.y + jy, ang + ja, streakLen(S.enc.lb, persp(f.d)), f.depth, f.water, f.turn, shadeMul(p)))) {
           const st = streak(f.pose, f.side, ang, streakLen(S.enc.lb, persp(f.d)), 'deep', S.enc.sp, f.water, girthFor(S.enc.lb));
           ctx.save(); ctx.globalAlpha = fadeStep(f) * shadeMul(p);
           ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore(); }
