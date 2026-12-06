@@ -30,6 +30,7 @@ export const createScreen = {
     const dir = (input.pressed.right ? 1 : 0) - (input.pressed.left ? 1 : 0);
     if (dir && row === 1) hi = (hi + dir + P.heads.length) % P.heads.length;
     if (dir && row === 2) oi = (oi + dir + P.outfits.length) % P.outfits.length;
+    if (input.pressed.A && row < 3) { row++; return; }                // Enter on name / head / outfit: next row
     if ((input.pressed.A && row === 3) || (input.pointer?.tap && input.pointer.y > H - 40)) {
       if (!p.name.trim()) p.name = 'ANGLER';
       removeEventListener('keydown', typed); input.textMode = false;
@@ -55,6 +56,6 @@ export const createScreen = {
       if (i === 1) text(`< ${P.heads[hi].key.replace('/default', '').replace('/', ' ').toUpperCase().replace(/_/g, ' ')} >`, 24, y + 11, '#c0d0f0');
       if (i === 2) text(`< ${P.outfits[oi].key.replace('/default', '').replace('/', ' ').toUpperCase().replace(/_/g, ' ')} >`, 24, y + 11, '#c0d0f0');
     });
-    text('TYPE NAME, ARROWS PICK, ENTER ON START', W / 2 - 114, H - 14, '#6080b0');
+    text('TYPE NAME, ENTER NEXT, ARROWS PICK', W / 2 - 102, H - 14, '#6080b0');
   },
 };
