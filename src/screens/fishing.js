@@ -442,9 +442,11 @@ function angler8Frame() {
   if (S.lure && ['retrieve', 'nibble', 'bite', 'landed'].includes(S.mode)) return dir8(Math.atan2(S.lure.x, S.lure.d)) + (input.down.A ? '2' : '0');
   return 'N0';
 }
+const pullingBack = () => input.down.down && ['nibble', 'bite', 'fight'].includes(S.mode);
 function anglerPose() {
   if (S.clip === 'cast') return poseAt('cast', ms());
   if (S.mode === 'aim') return S.power > 0 ? 'windup' : S.aim < -0.85 ? poseAt('hold_left', 0) : S.aim > 0.85 ? poseAt('hold_right', 0) : S.aim < -0.25 ? 'upper_left' : S.aim > 0.25 ? 'upper_right' : 'release';
+  if (pullingBack()) return 'release';                          // holding S on a fish: rod up, bending (bend in draw)
   if (S.mode === 'fight' && S.F && !S.rodX) {                  // fighting: rod follows the fish unless you lead it
     const side = S.F.x < -4 ? -1 : S.F.x > 4 ? 1 : 0;
     if (!input.down.A && side) return side < 0 ? 'upper_left' : 'upper_right';
@@ -731,7 +733,7 @@ export const fishingScreen = {
     // angler at 2× in the panel (rod under torso, head on top)
     ctx.save(); ctx.scale(2, 2);
     if (!(angler8Ready(state.profile.look) && drawAngler8(state.profile.look, angler8Frame(), W / 4, (H + 26) / 2)))
-      drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
+      drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, pullingBack() ? Math.max(1.2, Math.max(0, S.tension) / 50) : S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
     ctx.restore();
     // no fishing line drawn (as in the original): rod + tension meter carry the fight
     // aim + power
