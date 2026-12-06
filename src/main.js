@@ -30,7 +30,7 @@ const ART = [
   'startup/boot-fade-frames', 'startup/marina', 'startup/menu-overlay', 'startup/cursor',
   ...WEIGH_ART,
   ...[0, 1, 2, 3, 4, 5].map(i => `scenes/placeholder_${i}`), ...LAKES.lake_01.spots.map(s => `scenes/${s.id}`), 'scenes/open_water', 'ui/title',
-  ...[0, 1, 2, 3, 4, 5, 6].map(i => `ui/weather_${i}`), ...['cast', 'lake', 'lures', 'catch', 'info', 'quit'].map(i => `ui/icon_${i}`),
+  ...[0, 1, 2, 3, 4, 5, 6].map(i => `ui/weather_${i}`), ...['cast', 'lake', 'lures', 'catch', 'info', 'options', 'quit'].map(i => `ui/icon_${i}`),
   'font', 'ui/bg', 'ui/guide', 'ui/medal_1', 'ui/medal_2', 'ui/medal_3',
   ...['cast', 'livewell', 'info', 'tackle', 'quit'].map(i => `ui/icon_${i}`),
   ...['bass', 'long', 'deep', 'cat'].map(n => `shadows/${n}`), ...SPECIES.map(x => `shadows/species/${x.id === 'channel_catfish' ? 'catfish' : x.id}`), ...['strike', 'bubbles', 'ring', 'trail'].map(n => `fx/${n}`),

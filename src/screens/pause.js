@@ -1,11 +1,11 @@
 // Esc menu: icon bar across the top (lake + fishing). Left/right pick, Z choose, Esc/X close.
-// Icons: assets/ui/icon_<name>.png 24×24 (placeholder boxes until then).
+// Icons: assets/ui/icon_<name>.png 24×24 (tools/make-icons.py). OPTIONS (Ranger Lexi's face) holds sound + reset.
 import { ctx, text, ctext, box, panel, UI, input, go, art } from '../engine.js';
 import { getVolume, setVolume } from '../sound.js';
 import { CONFIG } from '../config.js';
 
 const W = CONFIG.W;
-const LABEL = { cast: 'CAST', lake: 'LAKE', lures: 'LURES', catch: 'CATCH', info: 'INFO', sound: 'SOUND', reset: 'RESET', quit: 'QUIT' };
+const LABEL = { cast: 'CAST', lake: 'LAKE', lures: 'LURES', catch: 'CATCH', info: 'INFO', options: 'OPTIONS', quit: 'QUIT' };
 
 // wipe every saved key of this game and open the full game, so it starts exactly like a first launch
 function resetAll() {
@@ -16,27 +16,29 @@ function resetAll() {
 
 export function makePause(owner, first) {        // first: 'cast' on the lake, 'lake' while fishing
   const m = { open: false, sel: 0, vol: false, vrow: 0, confirm: false };
-  m.items = () => [first, 'lures', 'catch', 'info', 'sound', 'reset', 'quit'];
-  const x0 = () => W / 2 - (m.items().length * 52) / 2;
+  m.items = () => [first, 'lures', 'catch', 'info', 'options', 'quit'];
+  const STEP = 44, x0 = () => Math.round(W / 2 - (m.items().length * STEP) / 2);
   m.update = () => {
     if (!m.open) { if (input.pressed.MENU) { m.open = true; m.sel = 0; return true; } return false; }
-    if (m.vol) {                                   // SOUND panel: W/S pick a slider, A/D change it, Esc/Space back
-      if (input.pressed.up || input.pressed.down) m.vrow = 1 - m.vrow;
-      const k = m.vrow ? 'music' : 'sfx';
-      if (input.pressed.left) setVolume(k, getVolume(k) - 0.1);
-      if (input.pressed.right) setVolume(k, getVolume(k) + 0.1);
-      if (input.pressed.MENU || input.pressed.B || input.pressed.A) m.vol = false;
+    if (m.vol) {                                   // OPTIONS: W/S pick a row, A/D change a slider, Z on RESET, Esc back
+      if (input.pressed.up) m.vrow = (m.vrow + 2) % 3;
+      if (input.pressed.down) m.vrow = (m.vrow + 1) % 3;
+      const k = ['sfx', 'music'][m.vrow];
+      if (k && input.pressed.left) setVolume(k, getVolume(k) - 0.1);
+      if (k && input.pressed.right) setVolume(k, getVolume(k) + 0.1);
+      if (input.pressed.A && m.vrow === 2) { m.vol = false; m.confirm = true; return true; }
+      if (input.pressed.MENU || input.pressed.B || (input.pressed.A && m.vrow < 2)) m.vol = false;
       return true;
     }
     if (m.confirm) {                               // RESET: Z wipes everything and relaunches, Esc backs out
       if (input.pressed.A) resetAll();
-      if (input.pressed.MENU || input.pressed.B) m.confirm = false;
+      if (input.pressed.MENU || input.pressed.B) { m.confirm = false; m.vol = true; }
       return true;
     }
     const it = m.items();
     if (input.pressed.left) m.sel = (m.sel + it.length - 1) % it.length;
     if (input.pressed.right) m.sel = (m.sel + 1) % it.length;
-    if (input.pointer?.tap) { const i = Math.floor((input.pointer.x - x0()) / 52); if (input.pointer.y < 64 && i >= 0 && i < it.length) { m.sel = i; choose(it[i]); return true; } }
+    if (input.pointer?.tap) { const i = Math.floor((input.pointer.x - x0()) / STEP); if (input.pointer.y < 64 && i >= 0 && i < it.length) { m.sel = i; choose(it[i]); return true; } }
     if (input.pressed.MENU || input.pressed.B) { m.open = false; return true; }
     if (input.pressed.A) choose(it[m.sel]);
     return true;
@@ -49,8 +51,7 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
     if (item === 'catch') go(window.screens.livewell, { back: owner });
     if (item === 'info') go(window.screens.weighin, { tid: window.__tid(), live: true, back: owner });
     if (item === 'quit') go(window.screens.title, {}, { fade: true });
-    if (item === 'sound') { m.open = true; m.vol = true; m.vrow = 0; }
-    if (item === 'reset') { m.open = true; m.confirm = true; }
+    if (item === 'options') { m.open = true; m.vol = true; m.vrow = 0; }
   }
   m.draw = () => {
     if (!m.open) return;
@@ -65,8 +66,9 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
     }
     if (m.vol) {
       const pw = 220, px = W / 2 - pw / 2, py = 30;
-      panel(px, py, pw, 86, '#14272b');
-      ctext('SOUND', W / 2, py + 9, UI.hi);
+      panel(px, py, pw, 108, '#14272b');
+      art('ui/icon_options', px + 8, py + 4);
+      ctext('OPTIONS', W / 2, py + 9, UI.hi);
       [['SOUND FX', 'sfx'], ['MUSIC', 'music']].forEach(([lab, k], i) => {
         const y = py + 30 + i * 24, on = m.vrow === i, v = getVolume(k);
         text(lab, px + 12, y + 2, on ? UI.hi : UI.cream);
@@ -75,14 +77,20 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
         ctx.fillStyle = UI.frame; for (let t = 1; t < 10; t++) ctx.fillRect(bx + t * bw / 10, y + 2, 1, 8);
         text(`${Math.round(v * 100)}`, bx + bw + 6, y + 2, on ? UI.hi : UI.dim);
       });
-      ctext('W/S PICK   A/D CHANGE   M MUTES ALL', W / 2, py + 76, UI.dim);
+      text('RESET GAME', px + 12, py + 80, m.vrow === 2 ? '#ff6050' : UI.cream);
+      if (m.vrow === 2) text('Z', px + 96, py + 80, UI.dim);
+      ctext('W/S PICK   A/D CHANGE   M MUTES ALL', W / 2, py + 96, UI.dim);
       return;
     }
-    m.items().forEach((k, i) => {
-      const x = x0() + i * 52, y = 22, on = i === m.sel;
-      box(x, y, 48, 42, on ? '#3a2a20' : '#202830', on ? '#e03020' : '#a0a8b0');
-      art(`ui/icon_${k}`, x + 12, y + 4, (px, py) => { ctx.fillStyle = on ? '#e0a060' : '#607080'; ctx.fillRect(px, py, 24, 22); });
-      text(LABEL[k], x + 24 - LABEL[k].length * 3, y + 30, '#fff');
+    m.items().forEach((k, i) => {                  // SNES-style: small framed icon, outlined label under it
+      const x = x0() + i * STEP + 6, y = 22, on = i === m.sel, lift = on ? -2 : 0;
+      ctx.fillStyle = '#0c1014'; ctx.fillRect(x - 1, y - 1 + lift, 34, 34);
+      ctx.fillStyle = on ? '#e03020' : '#c8d0d0'; ctx.fillRect(x, y + lift, 32, 32);
+      ctx.fillStyle = on ? '#3a2018' : '#1c2a30'; ctx.fillRect(x + 2, y + 2 + lift, 28, 28);
+      art(`ui/icon_${k}`, x + 4, y + 4 + lift, (px, py) => { ctx.fillStyle = '#607080'; ctx.fillRect(px, py, 24, 24); });
+      const lab = LABEL[k], lx = x + 16, ly = y + 36;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) ctext(lab, lx + dx, ly + dy, '#0c1014');
+      ctext(lab, lx, ly, on ? UI.hi : '#fff');
     });
   };
   return m;
