@@ -32,23 +32,46 @@ function drawBoat(x, y, a, moving, name) {
   if (name) { text(name, sx - name.length * 3 + 1, sy - 25, '#000'); text(name, sx - name.length * 3, sy - 26, '#fff'); }
 }
 
-// Depth finder (bottom-right): bottom depth by water layer, fish marks by the spot's odds. Stable per 16 px cell.
+// Depth finder (bottom-right), SNES fish-finder style: a chart that scrolls right to left a column at a time.
+// Bottom depth comes from where the boat is: the nearby spot's water (pads shallow, docks/timber medium, rock and
+// open water deep) blended with a smooth wobble, so it changes gradually as you drive. Over a spot, the day's fish
+// show as little arches at their depth now and then, bigger fish bigger marks.
 const BOTTOM = [6, 14, 26];
-let sonarCache = null;
+const SON = { cols: [], t: 0, fish: null, fishId: null, fishT: 0 };
+const smooth = (x, y) => Math.sin(x * 0.011) * Math.cos(y * 0.009) + 0.5 * Math.sin((x + y) * 0.023 + 1.7);   // -1.5 .. 1.5, gentle
+function bottomAt(b, spot) {
+  const layer = SPOTS[spotType(spot)].layer, base = BOTTOM[layer];
+  const open = 22, near = spot && spot.cx != null ? Math.max(0, 1 - Math.hypot(b.x - spot.cx, b.y - spot.cy) / (Math.max(spot.rx, spot.ry) * 3)) : 0;
+  return Math.max(3, Math.min(29, open + (base - open) * near + smooth(b.x, b.y) * 2.5));
+}
 function sonar(spot, b) {
-  const x = W - 74, y = H - 66, w = 72, h = 64;
+  const x = W - 74, y = H - 66, w = 72, h = 64, gx = x + 4, gy = y + 12, gw = w - 24, gh = h - 16;
   panel(x, y, w, h);
-  const cx = Math.floor(b.x / 16), cy = Math.floor(b.y / 16);
-  const r = rng(hashStr(spot.id + cx + ',' + cy));
-  const depth = Math.min(30, BOTTOM[SPOTS[spotType(spot)].layer] * (0.8 + r() * 0.4));
-  const px = d => y + 4 + (d / 30) * (h - 8);
-  ctx.fillStyle = '#b8c060'; ctx.fillRect(x + 4, y + 4, w - 26, px(depth) - (y + 4));   // inside the panel frame
-  ctx.fillStyle = '#3a1858'; ctx.fillRect(x + 4, px(depth), w - 26, y + h - 4 - px(depth));
-  // fish marks: the day's real fish at this spot (daily seed), one mark each, the bigger the wider
-  if (!sonarCache || sonarCache.id !== spot.id || performance.now() - sonarCache.t > 2000) sonarCache = { id: spot.id, t: performance.now(), fish: spotFishNow(state.tid, state.lakeId, spot) };
-  ctx.fillStyle = '#e03020';
-  sonarCache.fish.forEach((f, i) => { const q = rng(hashStr(f.id)); ctx.fillRect(x + 8 + q() * (w - 36), px(1 + q() * (depth - 2)), f.lb > 6 ? 5 : 3, 2); });
-  [0, 10, 20, 30].forEach(d => text(String(d), x + w - 18, px(d) - 4, '#e08020'));
+  if (spot && SON.fishId !== spot.id || performance.now() - SON.fishT > 5000) {
+    SON.fishId = spot && spot.id; SON.fishT = performance.now();
+    SON.fish = spot && spot.cx != null ? spotFishNow(state.tid, state.lakeId, spot).map(f => { const q = rng(hashStr(f.id + 'd')); return { lb: f.lb, at: q() } }) : [];
+  }
+  const depth = bottomAt(b, spot);
+  if (++SON.t % 4 === 0 || !SON.cols.length) {                 // a new column every 4 frames, newest on the right
+    const marks = (SON.fish || []).filter(() => Math.random() < 0.035).map(f => ({ d: 1.5 + f.at * Math.max(1, depth - 3), big: f.lb >= 5 }));
+    SON.cols.push({ d: depth, marks }); if (SON.cols.length > gw) SON.cols.shift();
+  }
+  const py = d => gy + Math.round(d / 30 * (gh - 1));
+  ctx.fillStyle = '#0c2430'; ctx.fillRect(gx, gy, gw, gh);                               // water
+  SON.cols.forEach((c, i) => {
+    const cx = gx + gw - SON.cols.length + i, by = py(c.d);
+    ctx.fillStyle = '#6a5030'; ctx.fillRect(cx, by, 1, gy + gh - by);                    // bottom
+    ctx.fillStyle = '#e0b060'; ctx.fillRect(cx, by, 1, 1);                               // bottom line
+  });
+  ctx.fillStyle = '#ff5030';
+  SON.cols.forEach((c, i) => c.marks.forEach(m => {                                      // fish arches
+    const cx = gx + gw - SON.cols.length + i, my = py(m.d);
+    if (m.big) { ctx.fillRect(cx - 2, my + 1, 1, 1); ctx.fillRect(cx - 1, my, 3, 1); ctx.fillRect(cx + 2, my + 1, 1, 1); }
+    else { ctx.fillRect(cx - 1, my + 1, 1, 1); ctx.fillRect(cx, my, 1, 1); ctx.fillRect(cx + 1, my + 1, 1, 1); }
+  }));
+  ctx.fillStyle = '#4a7080'; for (const d of [10, 20]) for (let k = 0; k < gw; k += 3) ctx.fillRect(gx + k, py(d), 1, 1);   // depth lines
+  text(`${Math.round(depth)}FT`, gx, y + 3, '#e0b060');
+  for (const d of [0, 10, 20, 30]) text(String(d), x + w - 18, Math.min(y + h - 10, Math.max(gy, py(d) - 3)), '#e08020');
 }
 
 export const lakeScreen = {
