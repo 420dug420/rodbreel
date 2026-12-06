@@ -12,9 +12,9 @@ export function playerPull(reel, rx, ry) {
   return PULL[(reel ? 'R' : '') + (rx ? 'A' : '') + (ry > 0 ? 'S' : ry < 0 ? 'W' : '')] ?? 0;
 }
 // fish pull = weight term x heading (running away 4.5, being led in 1.5) / stamina tier (ROM divisors 12/20/28)
-// tuned with tools/simtest.mjs for the "hard" targets: up to ~5 lb never strains the line, 6-8 lb only when you
+// tuned with tools/simtest.mjs for the "hard" targets: under 3 lb never strains the line, 3-8 lb only when you
 // haul with reel + rod up during a run, heavier fish with lighter inputs, trophies even with reel alone
-export const pullBase = lb => lb <= 8 ? 12 + 1.1 * lb : 20.8 + 1.4 * (lb - 8);
+export const pullBase = lb => lb <= 8 ? 18.3 + 0.31 * lb : 20.8 + 1.4 * (lb - 8);   // 3 lb+ can strain on reel + rod up during a run
 export const tierFactor = q => q >= 0.5 ? 1 : q >= 0.25 ? 0.6 : 0.43;
 export const fishPull = F => pullBase(F.lb) * (F.run ? 4.5 : 1.5) * tierFactor(Math.max(0, F.st) / F.max);
 
@@ -30,12 +30,19 @@ export function strainStep(F, reel, rx, ry, r, noSnap) {
   return null;
 }
 
-// runs (ROM): a run costs 2 stamina (3 for fish over 10 lb) and only starts while stamina is above a quarter
+// runs (ROM): shorter for fish under 8 lb, so they rarely hold the strain for 48 frames. A run costs 2 stamina (3 for fish over 10 lb) and only starts while stamina is above a quarter
 export const RUN = { gapMin: 120, gapRand: 180, firstMin: 50, firstRand: 90, lenMin: 60, lenRand: 90 };
 export function startRun(F, r) {
   if (F.st <= F.max / 4) return false;
   F.run = 1; F.dir = r() < 0.5 ? -1 : 1;
-  F.runT = Math.round((RUN.lenMin + r() * RUN.lenRand) * (0.5 + 0.5 * F.st / F.max));
+  F.runT = Math.round((RUN.lenMin + r() * RUN.lenRand) * (0.5 + 0.5 * F.st / F.max) * Math.min(1, F.lb / 8) ** 1.5);   // small fish: short runs
   F.st -= F.lb > 10 ? 3 : 2;
   return true;
+}
+
+// what the LINE bar shows: the load (your pull + the fish's) up to 70% at the strain threshold, plus the strain
+// counter on top. Every fish moves it, so you can feel what your inputs and its runs are doing.
+export function lineMeter(F, reel, rx, ry) {
+  const active = reel || rx || ry, load = (active ? playerPull(reel, rx, ry) : 0) + fishPull(F) * (active ? 1 : 0.5);
+  return Math.round(Math.min(70, load / THRESHOLD * 70) + (F.strainT || 0) / STRAIN_FRAMES * 30);
 }

@@ -9,7 +9,7 @@ import { LURES, SPOTS } from '../shared/tackle.js';
 import { spotType } from '../shared/lakes.js';
 import { minFightMs, hashStr, SPECIES, RULES } from '../shared/rules.js';
 import { interest } from '../shared/bite.js';
-import { strainStep, startRun, RUN, STRAIN_FRAMES, SLACK_FRAMES } from '../shared/fight.js';
+import { strainStep, startRun, RUN, STRAIN_FRAMES, SLACK_FRAMES, lineMeter } from '../shared/fight.js';
 import { cast, land, sendPresence, online, spotFish, hookFish, setGone } from '../net/net.js';
 import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
 import { activity } from '../shared/bite.js';
@@ -27,7 +27,7 @@ const fadeStep = f => FADE[f.kind === 3 || f.depth < 3 ? 1 : 0];
 import { drawLure, rowFor, LURE_ART, lureCentre } from '../lurewater.js';
 import { drawUwFish, uwReady, buildFor, beginUw, flushTopUw } from '../uwfish.js';
 import { tip, maybeHint, drawRanger } from '../tutorial.js';
-import { sfx, loop } from '../sound.js';
+import { sfx, loop, loons } from '../sound.js';
 import { startSurface, surfaceFrame, drawSurface, reentryPx, profileLen, surfaceReady } from '../surfacefish.js';
 import { silhouette, streak, streakLen, girthFor, POSE, tintedFx } from '../shadows.js';
 // B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
@@ -415,7 +415,7 @@ function updateFight() {
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
   // strain (ROM pull-sum): see shared/fight.js. No line snaps in the last 3 hours (18:00-21:00 local).
   const out = strainStep(F, reeling, rx, ry, r, state.localHour() >= RULES.closeHour - 3);
-  S.tension = Math.round(F.strainT / STRAIN_FRAMES * 100);         // the LINE bar shows the counter
+  S.tension = lineMeter(F, reeling, rx, ry);                       // LINE bar: load + strain counter (shared/fight.js)
   if (out === 'snap') { state.loseLure(LURES[state.lureIdx].id); return reset('snap'); }
   if (out === 'escape') return reset('off');
   if (!reeling) { if (++F.slackT >= SLACK_FRAMES) return reset('off'); } else F.slackT = 0;   // 5 s without reeling
@@ -482,7 +482,7 @@ export const fishingScreen = {
     if (!S.sc) return;
     S.frame++; if (S.msgT > 0) S.msgT--;
     // sound: ambience (+ rain), no motor; reel while reeling, the loaded reel and the drag in a fight
-    loop('amb_wind', state.weather === 5 ? 1.8 : state.weather === 6 ? 1.4 : 1); loop('amb_rain', [3, 4, 6].includes(state.weather) ? (state.weather === 6 ? 1.3 : 1) : 0); loop('motor_idle', 0); loop('motor_run', 0);
+    loop('amb_wind', state.weather === 5 ? 1.8 : state.weather === 6 ? 1.4 : 1); loons(state.weather); loop('amb_rain', [3, 4, 6].includes(state.weather) ? (state.weather === 6 ? 1.3 : 1) : 0); loop('motor_idle', 0); loop('motor_run', 0);
     loop('reel', S.mode === 'retrieve' && (input.down.A || S.fast) ? 1 : 0, S.fast ? 1.8 : 1);
     const fighting = S.mode === 'fight' && S.F;
     loop('reel_load', fighting && input.down.A ? 1 : 0, fighting && S.F.run ? 0.8 : 1);
