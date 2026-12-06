@@ -17,20 +17,21 @@ export async function loadPlayers() {
     for (const p of Object.values(f)) files.add('players/' + p.replace(/\.png$/, ''));
   }
   P.heads = [...heads.values()]; P.outfits = [...outfits.values()];
-  await Promise.all([loadImages([...files]), loadAngler8()]);
+  await loadImages([...files]);
 }
 
 // ---- new 8-direction angler (assets/angler8, built by tools/build-angler8.py) ----
 // Body back layer, then any head (at the body's own head anchor for that frame), then the body's front layer
 // (raised arms, hands, rod). Frames: <DIR><0-3> rod positions, <DIR>p0-p5 pull, <DIR>p6-p9 reel loop.
 export const A8 = { meta: null, idx: null, loading: new Set() };
+const A8_ON = false;                       // switched off: back to the previous angler (the new packs need rework)
 export async function loadAngler8() {
   try { A8.meta = await (await fetch('assets/angler8/meta.json')).json(); A8.idx = new Map(A8.meta.frames.map((f, i) => [f, i])); } catch {}
 }
 const k8 = s => s.replace('/', '_');
 const files8 = look => [`angler8/body/${k8(look.outfit)}_back`, `angler8/body/${k8(look.outfit)}_front`, `angler8/head/${k8(look.head)}`];
 export function angler8Ready(look) {
-  if (!A8.meta || !look || typeof look.head !== 'string' || typeof look.outfit !== 'string') return false;
+  if (!A8_ON || !A8.meta || !look || typeof look.head !== 'string' || typeof look.outfit !== 'string') return false;
   const f = files8(look); if (f.every(n => getImage(n))) return true;
   const id = f.join('|'); if (!A8.loading.has(id)) { A8.loading.add(id); loadImages(f); }
   return false;
