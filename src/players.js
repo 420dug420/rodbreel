@@ -30,7 +30,7 @@ export async function loadAngler8() {
 const k8 = s => s.replace('/', '_');
 const files8 = look => [`angler8/body/${k8(look.outfit)}_back`, `angler8/body/${k8(look.outfit)}_front`, `angler8/head/${k8(look.head)}`];
 export function angler8Ready(look) {
-  if (!A8.meta || !look) return false;
+  if (!A8.meta || !look || typeof look.head !== 'string' || typeof look.outfit !== 'string') return false;
   const f = files8(look); if (f.every(n => getImage(n))) return true;
   const id = f.join('|'); if (!A8.loading.has(id)) { A8.loading.add(id); loadImages(f); }
   return false;
