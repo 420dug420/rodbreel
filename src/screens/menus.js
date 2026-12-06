@@ -158,8 +158,8 @@ export const livewellScreen = {
 let WI = null;
 export const weighinScreen = {
   menu: true,
-  async enter({ tid, live, back, results }) {
-    WI = { tid, live, back, rows: null, t: 0, results, phase: 'board' };
+  async enter({ tid, live, back, results, test }) {
+    WI = { tid, live, back, rows: null, t: 0, results, phase: 'board', test };
     if (!live) playTheme(true);                                  // the theme plays over the weigh-in results
     try { const b = results || await leaderboard(tid); WI.rows = b.rows; WI.closed = b.closed; WI.bonus = b.bonus; } catch { WI.rows = []; }
     // results show opens on the scale: the winner's biggest bass, then the board
@@ -169,7 +169,7 @@ export const weighinScreen = {
     WI.t++;
     if (WI.phase === 'scale') { if (WI.t > 100 && (input.pressed.A || input.pointer?.tap)) { WI.phase = 'board'; WI.t = 0; } return; }
     if (WI.t > 30 && (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap)) {
-      if (!WI.live) ackWeighIn(WI.tid);
+      if (!WI.live && !WI.test) ackWeighIn(WI.tid);                  // the OPTIONS test run doesn't count
       if (!WI.live) stopTheme(1500);
       go(WI.back || window.screens.lake, { resume: true });
     }

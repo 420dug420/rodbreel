@@ -3,6 +3,7 @@
 import { ctx, text, ctext, box, panel, UI, input, go, art } from '../engine.js';
 import { getVolume, setVolume } from '../sound.js';
 import { CONFIG } from '../config.js';
+import { state } from '../state.js';
 
 const W = CONFIG.W;
 const LABEL = { cast: 'CAST', lake: 'LAKE', lures: 'LURES', catch: 'CATCH', info: 'INFO', options: 'OPTIONS', quit: 'QUIT' };
@@ -14,6 +15,15 @@ function resetAll() {
   location.href = new URL('./', location.href).href;   // the full game from the boot screen, even from test.html
 }
 
+// OPTIONS > TEST WEIGH-IN: the end-of-day results show (scale cutscene, theme, board) with sample anglers and
+// you on top. Doesn't touch the real standings or mark the day's weigh-in as seen.
+function testWeighIn(owner) {
+  const look = state.profile?.look, me = { id: state.profile?.id || 'me', name: state.profile?.name || 'YOU', total: 18.6, fish: 5, big: 7.4, look: look ? `${look.head}|${look.outfit}` : '' };
+  const others = [['BIG JIM', 15.2, 5, 4.9], ['SALLY MAE', 12.8, 4, 5.6], ['RIVER RAT', 11.1, 5, 3.2], ['OL PETE', 9.7, 3, 4.1], ['DUSTY', 6.3, 2, 3.8]]
+    .map(([name, total, fish, big], i) => ({ id: 'test' + i, name, total, fish, big, look: '' }));
+  go(window.screens.weighin, { tid: window.__tid ? window.__tid() : state.tid, live: false, test: true, back: owner, results: { rows: [me, ...others], closed: true, bonus: null } });
+}
+
 export function makePause(owner, first) {        // first: 'cast' on the lake, 'lake' while fishing
   const m = { open: false, sel: 0, vol: false, vrow: 0, confirm: false };
   m.items = () => [first, 'lures', 'catch', 'info', 'options', 'quit'];
@@ -21,12 +31,13 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
   m.update = () => {
     if (!m.open) { if (input.pressed.MENU) { m.open = true; m.sel = 0; return true; } return false; }
     if (m.vol) {                                   // OPTIONS: W/S pick a row, A/D change a slider, Z on RESET, Esc back
-      if (input.pressed.up) m.vrow = (m.vrow + 2) % 3;
-      if (input.pressed.down) m.vrow = (m.vrow + 1) % 3;
+      if (input.pressed.up) m.vrow = (m.vrow + 3) % 4;
+      if (input.pressed.down) m.vrow = (m.vrow + 1) % 4;
       const k = ['sfx', 'music'][m.vrow];
       if (k && input.pressed.left) setVolume(k, getVolume(k) - 0.1);
       if (k && input.pressed.right) setVolume(k, getVolume(k) + 0.1);
       if (input.pressed.A && m.vrow === 2) { m.vol = false; m.confirm = true; return true; }
+      if (input.pressed.A && m.vrow === 3) { m.vol = false; m.open = false; testWeighIn(owner); return true; }
       if (input.pressed.MENU || input.pressed.B || (input.pressed.A && m.vrow < 2)) m.vol = false;
       return true;
     }
@@ -66,7 +77,7 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
     }
     if (m.vol) {
       const pw = 220, px = W / 2 - pw / 2, py = 30;
-      panel(px, py, pw, 108, '#14272b');
+      panel(px, py, pw, 122, '#14272b');
       art('ui/icon_options', px + 8, py + 4);
       ctext('OPTIONS', W / 2, py + 9, UI.hi);
       [['SOUND FX', 'sfx'], ['MUSIC', 'music']].forEach(([lab, k], i) => {
@@ -79,7 +90,9 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
       });
       text('RESET GAME', px + 12, py + 80, m.vrow === 2 ? '#ff6050' : UI.cream);
       if (m.vrow === 2) text('Z', px + 96, py + 80, UI.dim);
-      ctext('W/S PICK   A/D CHANGE   M MUTES ALL', W / 2, py + 96, UI.dim);
+      text('TEST WEIGH-IN', px + 12, py + 94, m.vrow === 3 ? UI.hi : UI.cream);
+      if (m.vrow === 3) text('Z', px + 108, py + 94, UI.dim);
+      ctext('W/S PICK   A/D CHANGE   M MUTES ALL', W / 2, py + 110, UI.dim);
       return;
     }
     m.items().forEach((k, i) => {                  // SNES-style: small framed icon, outlined label under it
