@@ -299,7 +299,7 @@ function onLure(f) {                                 // ROM kind 3: on the lure,
   S.enc = { fishId: null, sp: f.sp, cls: f.cls, size: f.size, type: f.type, lb: f.lb, stamina: f.stamina, monster: f.monster };
   const enc = S.enc;
   S.claim = hookFish(S.spot, f).then(h => { if (S.enc === enc) enc.fishId = h.fishId; return h; }).catch(() => null);   // online: refused if someone else caught it
-  S.mode = 'nibble'; S.window = 60 + Math.floor(r() * 90);   // 1-2.5 s, then the 1 s hook window
+  S.mode = 'nibble'; S.window = 60 + Math.floor(r() * 90); S.nibHold = 0;   // 1-2.5 s, then the 1 s hook window
   S.fx.add('ring', L.x, L.d);
 }
 function updatePop() {
@@ -574,8 +574,15 @@ export const fishingScreen = {
       // it mouths the lure: you can still reel, very slowly, and the fish comes with it; let go of reel and it may
       // spit it (ROM: ~22% per release)
       nibbleCreep();
+      // holding S (rod up) through the nibble works it: the chance it really takes the lure ramps from 25% to 75%
+      // over 1.5 s of holding; otherwise it stays at 25%. A miss = it lets go.
+      if (input.down.down) S.nibHold = (S.nibHold || 0) + 1;
       if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; fishGoes(S.fish); }
-      else if (--S.window <= 0) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
+      else if (--S.window <= 0) {
+        const take = 0.25 + 0.5 * Math.min(1, (S.nibHold || 0) / 90);
+        if (r() < take) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
+        else { S.mode = 'retrieve'; fishGoes(S.fish); }
+      }
     } else if (S.mode === 'bite') {
       nibbleCreep();
       // ROM: one second to set the hook
