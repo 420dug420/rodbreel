@@ -15,7 +15,7 @@ import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/popul
 import { activity } from '../shared/bite.js';
 import { rng } from '../shared/rules.js';
 import { drawRear, poseAt, clipLength, eventTime } from '../players.js';
-import { topHud, meter, skyOverlay, chip } from './hud.js';
+import { topHud, meter, skyOverlay, chip, speech } from './hud.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { loadScene, drawRows, drawObjects, drawFg, poke, stepObjects, shadeAt } from '../scene.js';
@@ -180,7 +180,10 @@ function depthStep(lure, d, reeling, rodDown) {
 function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
-function reset(m) {
+// the only message while fishing: the Ranger, mad, at the bottom when a fish is lost
+const LOST = { snap: ['LINE SNAPPED!', 1], off: ['FISH GOT OFF!', 2] };
+function reset(lost) {
+  if (LOST[lost]) S.ranger = { text: LOST[lost][0], emote: LOST[lost][1], until: performance.now() + 2800 };
   if (S.fish && S.fish.slot != null) backToPop(S.fish);                             // missed / reeled away: it swims off
   if (S.F && S.F.pop && S.mode !== 'landing') backToPop({ ...S.F.pop, x: S.F.x, d: S.F.d });   // got off the hook
   Object.assign(S, { mode: 'aim', lure: null, fish: null, claim: null, enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, rh: null, fast: false, biting: false, clip: null, power: 0 }); }
@@ -215,7 +218,7 @@ async function enterWater() {
     }
     S.fish = { x: Math.max(-halfWidth(d), Math.min(halfWidth(d), fx0)), d, vx: 0, vd: 0, att: 0, t: 30,
       depth: S.bottom * (0.4 + r() * 0.5), size: 7 + res.cls * 3 + Math.min(9, res.lb * 0.8) };
-  } catch (e) { say(/slow/.test(e.message) ? 'EASY! LET THE WATER SETTLE.' : 'NO SIGNAL FROM THE LAKE.'); }
+  } catch (e) { /* no message: the cast just finds nothing */ }
 }
 
 // ---- ROM fish (Bassin's handoff 4) ------------------------------------------------------------------------------
@@ -376,7 +379,7 @@ function hookset() {
   const f = S.fish, e = S.enc;
   const F = S.F = { ...e, pop: f.slot != null ? f : null, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: RUN.firstMin + r() * RUN.firstRand, slackT: 0, strainT: 0, surfT: 120 + r() * 120, surf: null, tired: 1, seed: r() * 9, start: performance.now() };
   S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0;
-  if (!F.fishId && S.claim) S.claim.then(h => { if (S.F !== F) return; if (h) F.fishId = h.fishId; else reset('SOMEONE ELSE ALREADY CAUGHT THAT ONE.'); });
+  if (!F.fishId && S.claim) S.claim.then(h => { if (S.F !== F) return; if (h) F.fishId = h.fishId; else reset('off'); });
   if (F.lb >= 3.5 && r() < 0.5) F.surf = surfStart(F, 'jump', r() < 0.5 ? -1 : 1);   // ROM: 50% special action at the hookset
 }
 
@@ -405,11 +408,11 @@ function updateFight() {
   // strain (ROM pull-sum): see shared/fight.js. No line snaps in the last 3 hours (18:00-21:00 local).
   const out = strainStep(F, reeling, rx, ry, r, state.localHour() >= RULES.closeHour - 3);
   S.tension = Math.round(F.strainT / STRAIN_FRAMES * 100);         // the LINE bar shows the counter
-  if (out === 'snap') { state.loseLure(LURES[state.lureIdx].id); return reset('THE LINE SNAPPED! FISH AND LURE ARE GONE.'); }
-  if (out === 'escape') return reset('IT GOT AWAY. YOU KEPT THE LURE.');
-  if (!reeling) { if (++F.slackT >= SLACK_FRAMES) return reset('SLACK LINE. IT THREW THE HOOK.'); } else F.slackT = 0;   // 5 s without reeling
+  if (out === 'snap') { state.loseLure(LURES[state.lureIdx].id); return reset('snap'); }
+  if (out === 'escape') return reset('off');
+  if (!reeling) { if (++F.slackT >= SLACK_FRAMES) return reset('off'); } else F.slackT = 0;   // 5 s without reeling
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = surfStart(F, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } return; }
-  if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('LOST IT AT THE BOAT.')); }
+  if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('off')); }
 }
 
 function anglerPose() {
@@ -500,7 +503,7 @@ export const fishingScreen = {
       if (S.mark) { S.aim = Math.max(-AIM(), Math.min(AIM(), Math.atan2(S.mark.x, S.mark.d))); S.notch = Math.max(0, Math.min(1, (Math.hypot(S.mark.x, S.mark.d) - 12) / (maxCast() - 12))); }
       else S.notch = null;
       if (input.down.A) { S.marking = false; S.power += 0.012 * S.pdir; if (S.power >= 1) { S.power = 1; S.pdir = -1; } if (S.power <= 0.05 && S.pdir < 0) S.pdir = 1; }
-      if (((input.released.A && S.power > 0) || input.pointer?.tap) && state.luresLeft(LURES[state.lureIdx].id) <= 0) { S.power = 0; say(`NO ${LURES[state.lureIdx].name} LEFT. ESC FOR TACKLE.`); }
+      if (((input.released.A && S.power > 0) || input.pointer?.tap) && state.luresLeft(LURES[state.lureIdx].id) <= 0) { S.power = 0; }
       else if ((input.released.A && S.power > 0) || input.pointer?.tap) {
         if (input.pointer?.tap) { S.aim = Math.max(-AIM(), Math.min(AIM(), (input.pointer.x - W / 2) / 200)); S.power = Math.max(0.2, Math.min(1, (H - input.pointer.y) / H)); }
         S.mode = 'casting'; S.castPow = S.power; play('cast');
@@ -727,8 +730,7 @@ export const fishingScreen = {
     ctext(LURES[state.lureIdx].name.slice(0, 11), W - 38, H - 14, UI.cream);
     { const n = state.luresLeft(LURES[state.lureIdx].id); text(`X${n}`, W - 22, H - 41, n ? UI.hi : '#ff4040'); }
     if (['retrieve', 'nibble', 'bite', 'fight', 'landing'].includes(S.mode)) tensionMeter(ft);
-    if (S.mode === 'bite') title('HOOK IT! PRESS S!', W / 2, 56, (S.frame & 8) ? '#ff4040' : UI.hi, 22);
-    if (S.msgT > 0 && S.msg) chip(S.msg, W / 2, 40, UI.hi, 'c');
+    if (S.ranger && performance.now() < S.ranger.until && !snapping) speech(S.ranger.text, 40, H - 52, W - 44, 4, S.ranger.emote);
     if (!snapping) drawRanger(40, 42, W - 80, 'fish');
     pause.draw();
   },

@@ -65,17 +65,21 @@ export function topHud(tempF) {
   chip(clock(), CONFIG.W - 3, 3, UI.cream, 'r');
 }
 // Guide speech box (bottom). Portrait: assets/ui/guide.png (32x32) or placeholder.
-export function speech(msg, x = 40, y = CONFIG.H - 52, w = CONFIG.W - 44) {
+// face: portrait column to hold (4 = mad); emote: 0 sparkle, 1 anger mark, 2 sweat drop (guide/emotes), drawn after the text
+export function speech(msg, x = 40, y = CONFIG.H - 52, w = CONFIG.W - 44, face = null, emote = null) {
   box(x, y, w, 48);
   // the Ranger (Tutorial-Ranger art): 64x64 portrait standing on the box's left edge, mouth moving while new
   const P = getImage('guide/portraits');
   if (P) {
     if (msg !== speechMsg) { speechMsg = msg; speechT = performance.now(); }
-    const talking = performance.now() - speechT < 2200, col = talking ? (Math.floor(performance.now() / 155) & 1) : 0;
+    const talking = performance.now() - speechT < 2200, col = face != null ? face : talking ? (Math.floor(performance.now() / 155) & 1) : 0;
     ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - 24, 70, 70); ctx.clip(); ctx.drawImage(P, col * 64, 0, 64, 64, x + 2, y - 18, 64, 64); ctx.restore();
   } else art('ui/guide', x + 4, y + 8, (px, py) => { ctx.fillStyle = '#c08860'; ctx.fillRect(px, py, 32, 32); ctx.fillStyle = '#402010'; ctx.fillRect(px, py, 32, 8); ctx.fillStyle = '#000'; ctx.fillRect(px + 6, py + 12, 20, 5); });
   const tx = x + (P ? 70 : 42);
-  wrap(msg, Math.floor((w - (tx - x) - 6) / 6)).slice(0, 4).forEach((l, i) => text(l, tx, y + 7 + i * 10));
+  const lines = wrap(msg, Math.floor((w - (tx - x) - 6) / 6)).slice(0, 4);
+  lines.forEach((l, i) => text(l, tx, y + 7 + i * 10));
+  const E = emote != null && getImage('guide/emotes');
+  if (E) { const i = lines.length - 1; ctx.drawImage(E, emote * 16, 0, 16, 16, Math.round(tx + textWidth(lines[i]) + 4), y + 3 + i * 10, 16, 16); }
 }
 export function meter(x, y, h, v, label1, label2, color = '#e03030') {
   panel(x - 3, y - 3, 16, h + 6); ctx.fillStyle = '#081012'; ctx.fillRect(x, y, 10, h);
