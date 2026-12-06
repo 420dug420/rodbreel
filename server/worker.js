@@ -10,6 +10,7 @@
 //   GET  /board?tid              leaderboard (best 5 per angler)
 //   GET  /pending?id             latest closed tournament this angler played and hasn't seen
 //   POST /ack   {id,tid}
+//   POST /token {code,client_id}   Discord Activity sign-in (needs secret DISCORD_CLIENT_SECRET)
 
 // ---- shared/rules.js ----
 // Shared rules: imported by the client, inlined into the worker by tools/build-worker.mjs.
@@ -356,14 +357,26 @@ const bad = (m, s = 400) => json({ error: m }, s);
 const isTid = t => /^\d{4}-\d{2}-\d{2}$/.test(t || '');
 const isId = t => typeof t === 'string' && t.length > 0 && t.length <= 64;
 
+// Discord Activity: swap the authorize code for an access token. The client secret is a worker secret
+// (DISCORD_CLIENT_SECRET, set in the Cloudflare dashboard); the client id is public.
+async function discordToken(body, env) {
+  const id = env.DISCORD_CLIENT_ID || String((body && body.client_id) || ''), secret = env.DISCORD_CLIENT_SECRET;
+  if (!secret || !/^\d{5,25}$/.test(id) || !body || typeof body.code !== 'string') return bad('token setup', 500);
+  const r = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', code: body.code }) });
+  const j = await r.json().catch(() => ({}));
+  return j.access_token ? json({ access_token: j.access_token }) : bad('token', 401);
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(req.url);
-    const path = url.pathname.replace(/^\/\.proxy/, '');
+    const path = url.pathname.replace(/^\/\.proxy/, '').replace(/^\/(server|api)(?=\/)/, '');   // Discord proxy: /.proxy/server/... → /...
     let body = null;
     if (req.method === 'POST') { try { body = await req.json(); } catch { return bad('json'); } }
     const q = k => url.searchParams.get(k) || (body && body[k]);
+    if (path === '/token') return discordToken(body, env);                  // Discord Activity sign-in
     if (path === '/pending' || path === '/ack') {
       const id = q('id'); if (!isId(id)) return bad('id');
       return env.INDEX.get(env.INDEX.idFromName('index')).fetch(new Request('https://x' + path, { method: 'POST', body: JSON.stringify({ id, tid: q('tid') }) }));
