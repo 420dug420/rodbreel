@@ -1,8 +1,8 @@
 // Sound: Web Audio. One context, every sound decoded once. Loops are named channels that fade in/out and can
 // change speed (playbackRate); one-shots vary pitch a little. Sound starts after the first key or tap (browser rule).
 // M mutes (remembered). MP3 adds silent padding at both ends, so loops trim it off and loop on the real audio.
-const FILES = ['amb_wind', 'amb_rain', 'reel', 'reel_load', 'drag', 'motor_idle', 'motor_run', 'bump', 'splash_s', 'splash_m', 'splash_b', 'thunder', 'swish', 'loon_1', 'loon_2', 'loon_3', 'loon_4'];
-const VOL = { amb_wind: 0.4, amb_rain: 0.45, reel: 0.7, reel_load: 0.8, drag: 0.8, motor_idle: 0.32, motor_run: 0.32, bump: 0.9, splash_s: 0.8, splash_m: 0.9, splash_b: 1, thunder: 0.9, swish: 0.7, loon_1: 0.8, loon_2: 0.8, loon_3: 0.8, loon_4: 0.8 };
+const FILES = ['amb_wind', 'amb_rain', 'reel', 'reel_load', 'drag', 'motor_idle', 'motor_run', 'bump', 'splash_s', 'splash_m', 'splash_b', 'thunder', 'swish', 'loon_1', 'loon_2', 'loon_3', 'loon_4', 'crowd_small', 'crowd_mid', 'crowd_big'];
+const VOL = { amb_wind: 0.4, amb_rain: 0.45, reel: 0.7, reel_load: 0.8, drag: 0.8, motor_idle: 0.32, motor_run: 0.32, bump: 0.9, splash_s: 0.8, splash_m: 0.9, splash_b: 1, thunder: 0.9, swish: 0.7, loon_1: 0.8, loon_2: 0.8, loon_3: 0.8, loon_4: 0.8, crowd_small: 0.9, crowd_mid: 0.9, crowd_big: 1 };
 // loons across the lake: one every 25-70 s while on the water (not in storms or rain), random call, random pitch
 let loonAt = 0;
 export function loons(weather) {

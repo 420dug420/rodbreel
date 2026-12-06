@@ -98,6 +98,12 @@ export async function leaderboard(tid) {
   return { tid, closed: false, bonus: null,
     rows: [{ id: state.profile.id, name: state.profile.name, look: `${state.profile.look.head}|${state.profile.look.outfit}`, total: Math.round(best.reduce((s, x) => s + scoreLb(x), 0) * 10) / 10, fish: best.length, big: Math.max(0, ...bass.map(x => x.lb)) }] };
 }
+// your weighed fish for a tournament: the 5 best kept fish, lightest first (the weigh-in brings them up in that order)
+export async function weighFish(tid) {
+  let c = [];
+  try { c = online() ? (await api(`/me?tid=${tid}&id=${encodeURIComponent(state.profile.id)}`)).catches : JSON.parse(localStorage.getItem('bassgame.local.' + tid) || '[]'); } catch { c = []; }
+  return c.filter(x => !x.released).sort((a, b) => scoreLb(b) - scoreLb(a)).slice(0, 5).sort((a, b) => scoreLb(a) - scoreLb(b));
+}
 // results of a closed tournament the player took part in and hasn't seen yet
 export async function pendingWeighIn() {
   if (!online()) return null;

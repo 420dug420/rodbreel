@@ -5,14 +5,15 @@ import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 import { LURES, COLORS } from '../shared/tackle.js';
 import { SPECIES, RULES, scoreLb, isBass } from '../shared/rules.js';
-import { myCatches, leaderboard, ackWeighIn, release } from '../net/net.js';
+import { myCatches, leaderboard, ackWeighIn, release, weighFish } from '../net/net.js';
 import { recordCatch } from '../records.js';
 import { drawFront } from '../players.js';
 import { menuBg } from '../ui.js';
 import { tip } from '../tutorial.js';
 import { playTheme, stopTheme } from '../music.js';
 import { lake } from '../lakemap.js';
-import { variantFor, hasArtFor, weighReady, drawCatchScene, drawWeighScene } from '../weighart.js';
+import { variantFor, hasArtFor, weighReady, drawCatchScene, drawWeighScene, drawWeighStage } from '../weighart.js';
+import { sfx } from '../sound.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const bg = () => { if (!art('ui/bg', 0, 0, null)) menuBg(); };
@@ -155,19 +156,43 @@ export const livewellScreen = {
 };
 
 // ---------------- weigh-in / leaderboard ----------------
+// Results show (not live): your weigh-in on the dock stage. The scale starts at 0. Your weighed fish come up lightest
+// first: a hand slides each one into frame and lowers it off the bottom of the screen while the scale counts up, and
+// the crowd reacts by size (light clap / hoot and clap / big cheer). With the total on the scale, the board shows
+// where you placed, and the crowd cheers if it's the top 3. Live (INFO / standings): just the board.
 let WI = null;
+const SLIDE = 40, HOLD = 20, LOWER = 50, AFTER = 45, PER = SLIDE + HOLD + LOWER + AFTER;   // frames per fish
+const sizeLevel = lb => lb >= 6 ? 3 : lb >= 3 ? 2 : 1;                                  // small / medium / lunker
+const easeOut = k => 1 - (1 - k) ** 3, easeIn = k => k * k;
 export const weighinScreen = {
   menu: true,
-  async enter({ tid, live, back, results, test }) {
-    WI = { tid, live, back, rows: null, t: 0, results, phase: 'board', test };
-    if (!live) playTheme(true);                                  // the theme plays over the weigh-in results
+  async enter({ tid, live, back, results, test, fish }) {
+    WI = { tid, live, back, rows: null, t: 0, results, phase: live ? 'board' : 'load', test, fish: null, react: null, cheered: false };
+    if (!live) playTheme(true);                                  // the theme plays over the weigh-in
     try { const b = results || await leaderboard(tid); WI.rows = b.rows; WI.closed = b.closed; WI.bonus = b.bonus; } catch { WI.rows = []; }
-    // results show opens on the scale: the winner's biggest bass, then the board
-    if (!live && WI.rows.length && WI.rows[0].big > 0 && weighReady()) { WI.phase = 'scale'; WI.t = 0; WI.variant = variantFor(WI.rows[0].big, WI.tid + WI.rows[0].id); }
+    if (live) return;
+    try { WI.fish = fish || (await weighFish(tid)).map(c => ({ lb: scoreLb(c), seed: c.id || '' })); } catch { WI.fish = []; }
+    WI.phase = weighReady() ? 'weigh' : 'board'; WI.t = 0;
   },
   update() {
     WI.t++;
-    if (WI.phase === 'scale') { if (WI.t > 100 && (input.pressed.A || input.pointer?.tap)) { WI.phase = 'board'; WI.t = 0; } return; }
+    if (WI.phase === 'load') return;
+    if (WI.phase === 'weigh') {
+      const n = WI.fish.length, i = Math.floor(WI.t / PER), k = WI.t % PER;
+      if (i < n && k === SLIDE + HOLD + LOWER) {                // fish is down: the crowd reacts by its size
+        const lv = sizeLevel(WI.fish[i].lb); WI.react = { t0: WI.t, level: lv };
+        sfx(['crowd_small', 'crowd_mid', 'crowd_big'][lv - 1]);
+      }
+      if (WI.t >= Math.max(1, n) * PER + 90 || (WI.t > 30 && input.pressed.A && WI.t < n * PER)) {   // Space skips to the total
+        if (WI.t < n * PER) { WI.t = n * PER; return; }
+        WI.phase = 'board'; WI.t = 0;
+      }
+      return;
+    }
+    if (!WI.live && !WI.cheered && WI.rows) {                     // your row is revealed: top 3 gets a cheer
+      const mine = WI.rows.findIndex(r => r.id === state.profile.id);
+      if (mine >= 0 && Math.floor(WI.t / 20) > mine) { WI.cheered = true; if (mine < 3 && WI.rows[mine].total > 0) sfx('crowd_big'); }
+    }
     if (WI.t > 30 && (input.pressed.A || input.pressed.B || input.pressed.MENU || input.pointer?.tap)) {
       if (!WI.live && !WI.test) ackWeighIn(WI.tid);                  // the OPTIONS test run doesn't count
       if (!WI.live) stopTheme(1500);
@@ -175,16 +200,28 @@ export const weighinScreen = {
     }
   },
   draw() {
-    if (WI.phase === 'scale') {
-      const top = WI.rows[0], k = Math.min(1, WI.t / 90);
+    if (WI.phase === 'load') { menuBg('stage'); text('LOADING...', 100, 100); return; }
+    if (WI.phase === 'weigh') {
+      const n = WI.fish.length, i = Math.min(Math.floor(WI.t / PER), n), k = WI.t % PER;
+      const done = WI.fish.slice(0, i).reduce((s, f) => s + f.lb, 0);
+      let lb = done, variant = null, dx = 0, dy = 0;
+      if (i < n) {
+        const f = WI.fish[i]; variant = variantFor(f.lb, f.seed);
+        if (k < SLIDE) dx = -260 * (1 - easeOut(k / SLIDE));                              // slides in from the left
+        else if (k >= SLIDE + HOLD) { const q = Math.min(1, (k - SLIDE - HOLD) / LOWER); dy = 260 * easeIn(q); lb = done + f.lb * q; }   // lowered off the bottom, scale counts up
+        if (k >= SLIDE + HOLD + LOWER) variant = null;
+      }
       menuBg('stage');
-      drawWeighScene(WI.variant, top.big * k * k * (3 - 2 * k), WI.t, 32, 0);
-      text(`WINNER: ${top.name}`, 36, 244, '#f0d060');
-      text(`${top.total.toFixed(1)} LBS, ${top.fish} BASS. BIGGEST ${top.big.toFixed(1)} LB`, 36, 258, '#fff');
-      if (WI.t > 100) text('SPACE: FULL RESULTS', 36, 272, '#80c0ff');
+      drawWeighStage({ variant, lb, t: WI.t, ox: 32, oy: 0, dx, dy, react: WI.react });
+      text(state.profile.name || 'YOU', 36, 244, '#f0d060');
+      if (!n) text('NO FISH TO WEIGH IN.', 36, 258, '#fff');
+      else if (i < n) text(`FISH ${i + 1} OF ${n}${k >= SLIDE + HOLD + LOWER ? `   ${WI.fish[i].lb.toFixed(1)} LB` : ''}`, 36, 258, '#fff');
+      else text(`TOTAL ${done.toFixed(1)} LBS, ${n} BASS`, 36, 258, '#fff');
+      if (WI.t > 30 && i < n) text('SPACE: SKIP', 36, 272, '#80c0ff');
       return;
     }
-    bg(); title(WI.live ? 'STANDINGS' : 'WEIGH-IN RESULTS');
+    menuBg(WI.live ? undefined : 'stage');
+    title(WI.live ? 'STANDINGS' : 'WEIGH-IN RESULTS');
     text(WI.tid, W / 2 - 30, 27, '#c0c0c0');
     if (!WI.rows) { text('LOADING...', 100, 100); return; }
     // reveal one row every 20 frames on the results show

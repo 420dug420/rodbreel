@@ -18,10 +18,11 @@ function resetAll() {
 // OPTIONS > TEST WEIGH-IN: the end-of-day results show (scale cutscene, theme, board) with sample anglers and
 // you on top. Doesn't touch the real standings or mark the day's weigh-in as seen.
 function testWeighIn(owner) {
+  const fish = [1.2, 2.4, 3.1, 4.5, 7.4].map((lb, i) => ({ lb, seed: 'test' + i }));        // lightest first
   const look = state.profile?.look, me = { id: state.profile?.id || 'me', name: state.profile?.name || 'YOU', total: 18.6, fish: 5, big: 7.4, look: look ? `${look.head}|${look.outfit}` : '' };
   const others = [['BIG JIM', 15.2, 5, 4.9], ['SALLY MAE', 12.8, 4, 5.6], ['RIVER RAT', 11.1, 5, 3.2], ['OL PETE', 9.7, 3, 4.1], ['DUSTY', 6.3, 2, 3.8]]
     .map(([name, total, fish, big], i) => ({ id: 'test' + i, name, total, fish, big, look: '' }));
-  go(window.screens.weighin, { tid: window.__tid ? window.__tid() : state.tid, live: false, test: true, back: owner, results: { rows: [me, ...others], closed: true, bonus: null } });
+  go(window.screens.weighin, { tid: window.__tid ? window.__tid() : state.tid, live: false, test: true, fish, back: owner, results: { rows: [me, ...others], closed: true, bonus: null } });
 }
 
 export function makePause(owner, first) {        // first: 'cast' on the lake, 'lake' while fishing

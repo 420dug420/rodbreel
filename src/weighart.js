@@ -100,3 +100,41 @@ export function drawWeighScene(variant, lb, t, ox, oy) {
   img(`fish/${variant}/hanging`, ox + lay.hanging_xy[0], oy + lay.hanging_xy[1]);
   img('scale/lip-grip', ox + lay.hand_xy[0], oy + lay.hand_xy[1]);
 }
+
+// Your weigh-in: the same stage, but the crowd only reacts when told (react = { t0, level }: 1 small = the clappers,
+// 2 medium = clappers + wavers, 3 big = everyone), and the hand + fish can be slid by (dx, dy), clipped to the stage.
+const REACT_WHO = { 1: ['mustard'], 2: ['mustard', 'coral'], 3: ['mustard', 'coral', 'navy'] };
+export function drawWeighStage({ variant, lb, t, ox, oy, dx = 0, dy = 0, react }) {
+  if (!L) return;
+  img('stage/marina', ox, oy);
+  const ms = t * 1000 / 60, cr = L.crowd, [cw, ch] = cr.cell_px, [fx, fy] = cr.foot_px;
+  for (const inst of cr.instances) {
+    const a = cr.actors[inst.id], sheet = getImage(`${P}crowd/${inst.id}`); if (!sheet) continue;
+    let cell = a.idle_cell;
+    const who = react && REACT_WHO[react.level];
+    if (who && who.includes(inst.id) && !(inst.id === 'navy' && a.reaction === 'thumbs_down')) {
+      const total = a.duration_ms.reduce((s, d) => s + d, 0), reps = react.level === 3 ? 3 : react.level === 2 ? 2 : 1;
+      let k = (t - react.t0) * 1000 / 60 - inst.phase_frames * 40;
+      if (k >= 0 && k < total * reps) { k %= total; for (let i = 0; i < a.cells.length; i++) { if (k < a.duration_ms[i]) { cell = a.cells[i]; break; } k -= a.duration_ms[i]; } }
+    }
+    const s = inst.scale, w = Math.round(cw * s), h = Math.round(ch * s);
+    const hop = react && react.level === 3 && inst.id === 'navy' && t - react.t0 < 120 ? -Math.round(Math.abs(Math.sin((t - react.t0) * 0.25)) * 4) : 0;   // the thumbs-down crowd just hops for a big one
+    ctx.drawImage(sheet, cell * cw, 0, cw, ch, ox + inst.foot_xy[0] - Math.round(fx * s), oy + inst.foot_xy[1] - Math.round(fy * s) + hop, w, h);
+  }
+  const sc = L.scale;
+  img('scale/podium', ox + sc.xy[0], oy + sc.xy[1]);
+  const glyphs = getImage(`${P}scale/readout-glyphs`);
+  if (glyphs) {
+    const str = Math.max(0, lb).toFixed(2).padStart(5, '0'), adv = sc.digit_layout.native_advance_px, [gw, gh] = sc.glyph_cell_px;
+    const cells = [...str].map(c => c === '.' ? [10, adv.dot] : [+c, adv.digit]).concat([[11, adv.unit]]);
+    const width = cells.reduce((s, c) => s + c[1], 0), [rx, ry, rw, rh] = sc.readout_rect_xywh;
+    let x = ox + rx + Math.round((rw - width) / 2); const y = oy + ry + Math.round((rh - gh) / 2);
+    for (const [g, a] of cells) { ctx.drawImage(glyphs, g * gw, 0, gw, gh, x, y, gw, gh); x += a; }
+  }
+  if (!variant) return;
+  const lay = L.layouts[variant].weigh;
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, 320, 240); ctx.clip();
+  img(`fish/${variant}/hanging`, ox + lay.hanging_xy[0] + Math.round(dx), oy + lay.hanging_xy[1] + Math.round(dy));
+  img('scale/lip-grip', ox + lay.hand_xy[0] + Math.round(dx), oy + lay.hand_xy[1] + Math.round(dy));
+  ctx.restore();
+}
