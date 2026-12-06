@@ -4,7 +4,7 @@ export const CONFIG = {
   WORKER_URL: 'https://rodbreel.420dirtydoug420.workers.dev',   // the project's Cloudflare worker (free plan); '' = offline mode
   PRESENCE_HZ: 5,            // position updates per second sent to the server
   DEBUG: false,
-  DISCORD_CLIENT_ID: '',      // the Discord application id (Activities); '' = not set up
+  DISCORD_CLIENT_ID: '1578992990792450068',   // the Discord application id (Rod and Reel Activity)
 };
 // inside the Discord Activity everything goes through Discord's proxy: URL mapping /server → the worker
 export const IN_DISCORD = new URLSearchParams(location.search).has('frame_id') || /discordsays\.com$/.test(location.hostname);
