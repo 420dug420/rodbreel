@@ -181,7 +181,6 @@ function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x,
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
 function reset(m) {
-  if (m) say(m);
   if (S.fish && S.fish.slot != null) backToPop(S.fish);                             // missed / reeled away: it swims off
   if (S.F && S.F.pop && S.mode !== 'landing') backToPop({ ...S.F.pop, x: S.F.x, d: S.F.d });   // got off the hook
   Object.assign(S, { mode: 'aim', lure: null, fish: null, claim: null, enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, rh: null, fast: false, biting: false, clip: null, power: 0 }); }
@@ -189,7 +188,7 @@ function reset(m) {
 async function splash() {
   const L = S.lure, surf = surfAt(L.x, L.d);
   S.mode = 'retrieve'; S.lastPulse = S.frame;
-  if (![0, 3, 4, 7].includes(surf)) { L.onLand = true; L.depth = 0; return say('ON THE BANK. REEL IT BACK TO THE WATER.'); }
+  if (![0, 3, 4, 7].includes(surf)) { L.onLand = true; L.depth = 0; return; }
   enterWater();
 }
 // lure reaches water (straight from the cast, or dragged off the bank): entry ring, then the server rolls the encounter
@@ -289,7 +288,7 @@ function onLure(f) {                                 // ROM kind 3: on the lure,
   S.enc = { fishId: null, sp: f.sp, cls: f.cls, size: f.size, type: f.type, lb: f.lb, stamina: f.stamina, monster: f.monster };
   const enc = S.enc;
   S.claim = hookFish(S.spot, f).then(h => { if (S.enc === enc) enc.fishId = h.fishId; return h; }).catch(() => null);   // online: refused if someone else caught it
-  S.mode = 'nibble'; S.window = 60 + Math.floor(r() * 90); say('NIBBLE... KEEP HOLDING REEL', 60);   // 1-2.5 s, then the 1 s hook window
+  S.mode = 'nibble'; S.window = 60 + Math.floor(r() * 90);   // 1-2.5 s, then the 1 s hook window
   S.fx.add('ring', L.x, L.d);
 }
 function updatePop() {
@@ -446,7 +445,6 @@ export const fishingScreen = {
     pause = pause || makePause(this, 'lake'); pause.open = false;
     if (arg.resume && S) { reset(); return; }
     S = newScene(arg); window.__S = S; window.__fieldToFt = fieldToFt;   // test hooks
-    say(arg.spot.name.toUpperCase(), 120);
     const [key, fallback] = arg.sceneKey ? [arg.sceneKey, null] : sceneKeys(arg.spot), mine = S;
     loadScene(key, fallback).then(sc => { if (S === mine) { S.sc = sc; S.camX = baseX(); S.camY = base(); spawnPop(); } });
   },
@@ -523,7 +521,7 @@ export const fishingScreen = {
     } else if (S.mode === 'retrieve') {
       const L = S.lure; let step = 0;
       // hold S and double-tap Space: fast reel straight back to the boat (no bites)
-      if (input.pressed.A) { if (input.down.down && S.frame - S.lastReelTap < 18 && !S.fast) { S.fast = true; say('FAST REEL', 40); } S.lastReelTap = S.frame; }
+      if (input.pressed.A) { if (input.down.down && S.frame - S.lastReelTap < 18 && !S.fast) { S.fast = true; } S.lastReelTap = S.frame; }
       updateRhythm();
       if (S.fast) { step = 0.9; S.idle = 0; if (S.frame % 6 === 0) play('reel'); }
       else {
@@ -539,16 +537,16 @@ export const fishingScreen = {
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
       if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
       S.lureSpd = step;
-      if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { say('IT DROPPED IN THE WATER.', 60); enterWater(); }
+      if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { enterWater(); }
       if (L.d <= 4 || input.pressed.B) reset();
     } else if (S.mode === 'nibble') {
       // the lure stops while it mouths it; let go of reel and it may spit it (ROM: ~22% per release)
-      if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; fishGoes(S.fish); say('IT SPIT IT OUT.', 60); }
-      else if (--S.window <= 0) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; say('BITE! HOOK IT (S)', 60); S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
+      if (input.released.A && r() < 0.22) { S.mode = 'retrieve'; fishGoes(S.fish); }
+      else if (--S.window <= 0) { S.mode = 'bite'; S.window = 60; S.hookHold = 0; S.fx.add('strike', S.lure.x, S.lure.d); S.fx.add('ring', S.lure.x, S.lure.d); }
     } else if (S.mode === 'bite') {
       // ROM: one second to set the hook
       if (input.pressed.down || input.pointer?.tap) hookset();
-      else if (--S.window <= 0) { fishGoes(S.fish); S.mode = 'retrieve'; say('TOO LATE. IT LET GO.'); }
+      else if (--S.window <= 0) { fishGoes(S.fish); S.mode = 'retrieve'; }
     } else if (S.mode === 'fight') updateFight();
     updateFish(); updatePop();
     state.weather = weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
