@@ -14,7 +14,7 @@ import { cast, land, sendPresence, online, spotFish, hookFish, setGone } from '.
 import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
 import { activity } from '../shared/bite.js';
 import { rng } from '../shared/rules.js';
-import { drawRear, poseAt, clipLength, eventTime } from '../players.js';
+import { drawRear, poseAt, clipLength, eventTime, angler8Ready, drawAngler8 } from '../players.js';
 import { topHud, meter, skyOverlay, chip, speech } from './hud.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
@@ -378,7 +378,7 @@ function spookAt(L) { for (const f of S.pop || []) if (Math.hypot(f.x - L.x, f.d
 function hookset() {
   const f = S.fish, e = S.enc;
   const F = S.F = { ...e, pop: f.slot != null ? f : null, x: f.x, d: f.d, max: e.stamina, st: e.stamina, run: 0, runT: 0, dir: 0, nextRun: RUN.firstMin + r() * RUN.firstRand, slackT: 0, strainT: 0, surfT: 120 + r() * 120, surf: null, tired: 1, seed: r() * 9, start: performance.now() };
-  S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0;
+  S.fish = null; S.mode = 'fight'; S.tension = 0; S.msgT = 0; S.hookFrame = S.frame;
   if (!F.fishId && S.claim) S.claim.then(h => { if (S.F !== F) return; if (h) F.fishId = h.fishId; else reset('off'); });
   if (F.lb >= 3.5 && r() < 0.5) F.surf = surfStart(F, 'jump', r() < 0.5 ? -1 : 1);   // ROM: 50% special action at the hookset
 }
@@ -415,6 +415,25 @@ function updateFight() {
   if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('off')); }
 }
 
+// new angler: faces the aim / lure / fish (8 directions); frame by what is happening
+const DIR8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const dir8 = a => DIR8[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];   // a: 0 = straight out from the boat, clockwise
+function angler8Frame() {
+  if (S.mode === 'aim') return dir8(S.aim) + (S.power > 0 ? '0' : '2');                    // wind-up pulls the rod back
+  if (S.mode === 'casting' || S.clip === 'cast') {                                          // flick: back, bent, follow through
+    const L = S.lure, t = ms(), d = dir8(L ? Math.atan2(L.tx ?? L.x, L.td ?? L.d) : S.aim);
+    return d + (t < 120 ? '0' : t < 260 ? '3' : '1');
+  }
+  if ((S.mode === 'fight' || S.mode === 'landing') && S.F) {
+    const d = dir8(Math.atan2(S.F.x, S.F.d)), h = S.frame - (S.hookFrame ?? -999);
+    if (h < 36) return d + 'p' + Math.min(5, Math.floor(h / 6));                            // hookset: the pull
+    if (S.mode === 'landing' || S.rodY > 0) return d + 'p5';                                // rod up: hauled high
+    if (input.down.A) return d + 'p' + (6 + ((S.frame >> 3) & 3));                         // reel loop
+    return d + '3';                                                                        // rod bent toward the fish
+  }
+  if (S.lure && ['retrieve', 'nibble', 'bite', 'landed'].includes(S.mode)) return dir8(Math.atan2(S.lure.x, S.lure.d)) + (input.down.A ? '2' : '0');
+  return 'N0';
+}
 function anglerPose() {
   if (S.clip === 'cast') return poseAt('cast', ms());
   if (S.mode === 'aim') return S.power > 0 ? 'windup' : S.aim < -0.85 ? poseAt('hold_left', 0) : S.aim > 0.85 ? poseAt('hold_right', 0) : S.aim < -0.25 ? 'upper_left' : S.aim > 0.25 ? 'upper_right' : 'release';
@@ -690,7 +709,8 @@ export const fishingScreen = {
     ctx.restore();
     // angler at 2× in the panel (rod under torso, head on top)
     ctx.save(); ctx.scale(2, 2);
-    drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
+    if (!(angler8Ready(state.profile.look) && drawAngler8(state.profile.look, angler8Frame(), W / 4, (H + 26) / 2)))
+      drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
     ctx.restore();
     // no fishing line drawn (as in the original): rod + tension meter carry the fight
     // aim + power

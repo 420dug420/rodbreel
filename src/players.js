@@ -17,7 +17,33 @@ export async function loadPlayers() {
     for (const p of Object.values(f)) files.add('players/' + p.replace(/\.png$/, ''));
   }
   P.heads = [...heads.values()]; P.outfits = [...outfits.values()];
-  await loadImages([...files]);
+  await Promise.all([loadImages([...files]), loadAngler8()]);
+}
+
+// ---- new 8-direction angler (assets/angler8, built by tools/build-angler8.py) ----
+// Body back layer, then any head (at the body's own head anchor for that frame), then the body's front layer
+// (raised arms, hands, rod). Frames: <DIR><0-3> rod positions, <DIR>p0-p5 pull, <DIR>p6-p9 reel loop.
+export const A8 = { meta: null, idx: null, loading: new Set() };
+export async function loadAngler8() {
+  try { A8.meta = await (await fetch('assets/angler8/meta.json')).json(); A8.idx = new Map(A8.meta.frames.map((f, i) => [f, i])); } catch {}
+}
+const k8 = s => s.replace('/', '_');
+const files8 = look => [`angler8/body/${k8(look.outfit)}_back`, `angler8/body/${k8(look.outfit)}_front`, `angler8/head/${k8(look.head)}`];
+export function angler8Ready(look) {
+  if (!A8.meta || !look) return false;
+  const f = files8(look); if (f.every(n => getImage(n))) return true;
+  const id = f.join('|'); if (!A8.loading.has(id)) { A8.loading.add(id); loadImages(f); }
+  return false;
+}
+export function drawAngler8(look, frame, px, py, g = ctx) {
+  const M = A8.meta, i = A8.idx && A8.idx.get(frame); if (i == null) return false;
+  const [back, front, head] = files8(look).map(n => getImage(n)); if (!back) return false;
+  const [W, H] = M.cell, c = i % M.cols, r = Math.floor(i / M.cols), ox = Math.round(px - M.pivot[0]), oy = Math.round(py - M.pivot[1]);
+  g.drawImage(back, c * W, r * H, W, H, ox, oy, W, H);
+  const a = M.head[look.outfit]?.[i];
+  if (a && head) { const [hw, hh] = M.headCell; g.drawImage(head, c * hw, r * hh, hw, hh, ox + a[0] - hw / 2, oy + a[1] - hh / 2, hw, hh); }
+  if (front) g.drawImage(front, c * W, r * H, W, H, ox, oy, W, H);
+  return true;
 }
 
 export const headOf = k => P.heads.find(h => h.key === k) || P.heads[0];

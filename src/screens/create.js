@@ -3,7 +3,7 @@ import { ctx, text, box, input, go, title } from '../engine.js';
 import { menuBg } from '../ui.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
-import { P, drawFront, drawRear, poseAt, defaultLook } from '../players.js';
+import { P, drawFront, drawRear, poseAt, defaultLook, angler8Ready, drawAngler8 } from '../players.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const ROWS = ['NAME', 'HEAD', 'OUTFIT', 'START'];
@@ -44,7 +44,10 @@ export const createScreen = {
     box(196, 28, 180, 206, '#16324c', '#4090e0');
     drawFront(look, 286, 226, 2);
     box(20, 168, 104, 70, '#16324c', '#4090e0');
-    drawRear(look, poseAt('cast', (t * 1000 / 60) % 1400), 72, 230);
+    if (angler8Ready(look)) {                                          // new angler: cycles its rod positions, kept inside the box
+      ctx.save(); ctx.beginPath(); ctx.rect(22, 170, 100, 66); ctx.clip();
+      drawAngler8(look, 'N' + [0, 3, 1, 2][Math.floor(t / 24) % 4], 72, 236); ctx.restore();
+    } else drawRear(look, poseAt('cast', (t * 1000 / 60) % 1400), 72, 230);
     ROWS.forEach((r, i) => {
       const y = 34 + i * 30, on = i === row;
       text((on ? '> ' : '  ') + r, 16, y, on ? '#fff' : '#90a0c0');
