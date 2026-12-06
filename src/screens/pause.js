@@ -7,11 +7,11 @@ import { CONFIG } from '../config.js';
 const W = CONFIG.W;
 const LABEL = { cast: 'CAST', lake: 'LAKE', lures: 'LURES', catch: 'CATCH', info: 'INFO', sound: 'SOUND', reset: 'RESET', quit: 'QUIT' };
 
-// wipe every saved key of this game and reload, so it starts exactly like a first launch
+// wipe every saved key of this game and open the full game, so it starts exactly like a first launch
 function resetAll() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('bassgame')) localStorage.removeItem(k); } catch {}
   try { sessionStorage.clear(); } catch {}
-  location.reload();
+  location.href = new URL('./', location.href).href;   // the full game from the boot screen, even from test.html
 }
 
 export function makePause(owner, first) {        // first: 'cast' on the lake, 'lake' while fishing
