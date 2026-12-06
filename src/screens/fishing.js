@@ -170,7 +170,7 @@ function depthStep(lure, d, reeling, rodDown) {
   const sink = (lure.sink || 1) / 60, bottom = S.bottom || 20;
   switch (lure.depthClass) {
     case 'top': return 0;
-    case 'dive': return reeling ? d + (lure.depth - d) * (lure.id === 'crank' ? 0.05 : 0.025) : Math.max(0, d - 1.2 / 60);
+    case 'dive': return reeling ? Math.min(bottom, d + (lure.depth - d) * (lure.id === 'crank' ? 0.05 : 0.025)) : Math.max(0, d - (lure.id === 'crank' ? 3 : 2.5) / 60);   // floats up fast, never below the bottom
     case 'hold': return reeling ? (rodDown ? Math.min(bottom, d + sink) : d) : Math.min(bottom, d + sink);
     case 'rise': return reeling ? Math.max(0, d - 1 / 60) : Math.min(bottom, d + sink);
     case 'jig': return reeling ? Math.max(0, d - (rodDown ? 4 : 0.5) / 60) : Math.min(bottom, d + sink);
