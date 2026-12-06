@@ -226,7 +226,7 @@ async function enterWater() {
 // heading only when it reaches an edge. Notices the lure when it is inside the fish's box (size by size class;
 // 75% of ROM by default, up to 125% with the right lure worked the right way). Chases straight at it; touching it
 // = on the lure (1 s to set the hook). The lure leaving its box = it gives up and swims off.
-const BOX_FT = [12, 12, 10, 10, 8, 20, 6, 6];      // ROM C0 C0 A0 A0 80 140 60 (/16); size 7 not in the ROM table: as 6
+const BOX_FT = [6, 6, 5, 5, 4, 10, 3, 3];          // ROM C0 C0 A0 A0 80 140 60 (/32: halved from /16); size 7 not in the ROM table: as 6
 const CHASE_FTS = [4, 6, 8, 10];                    // ft/s by type (ROM 16/24/32/40)
 const WANDER = 0.35;                                 // idle speed vs chase speed
 const HOME_W = 15, HOME_D = 10, BIG_W = 30;          // home rectangle (ft); big fish roam wider side to side
