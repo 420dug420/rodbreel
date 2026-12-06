@@ -25,6 +25,11 @@ function testWeighIn(owner) {
   go(window.screens.weighin, { tid: window.__tid ? window.__tid() : state.tid, live: false, test: true, fish, back: owner, results: { rows: [me, ...others], closed: true, bonus: null } });
 }
 
+// testing rows (RESET GAME, TEST WEIGH-IN) only on the personal test page (test.html) or with ?dev, never in the
+// general client / Discord
+const DEV = /test\.html$/.test(location.pathname) || new URLSearchParams(location.search).has('dev');
+const OPT_ROWS = DEV ? 4 : 2;
+
 export function makePause(owner, first) {        // first: 'cast' on the lake, 'lake' while fishing
   const m = { open: false, sel: 0, vol: false, vrow: 0, confirm: false };
   m.items = () => [first, 'lures', 'catch', 'info', 'options', 'quit'];
@@ -32,13 +37,13 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
   m.update = () => {
     if (!m.open) { if (input.pressed.MENU) { m.open = true; m.sel = 0; return true; } return false; }
     if (m.vol) {                                   // OPTIONS: W/S pick a row, A/D change a slider, Z on RESET, Esc back
-      if (input.pressed.up) m.vrow = (m.vrow + 3) % 4;
-      if (input.pressed.down) m.vrow = (m.vrow + 1) % 4;
+      if (input.pressed.up) m.vrow = (m.vrow + OPT_ROWS - 1) % OPT_ROWS;
+      if (input.pressed.down) m.vrow = (m.vrow + 1) % OPT_ROWS;
       const k = ['sfx', 'music'][m.vrow];
       if (k && input.pressed.left) setVolume(k, getVolume(k) - 0.1);
       if (k && input.pressed.right) setVolume(k, getVolume(k) + 0.1);
-      if (input.pressed.A && m.vrow === 2) { m.vol = false; m.confirm = true; return true; }
-      if (input.pressed.A && m.vrow === 3) { m.vol = false; m.open = false; testWeighIn(owner); return true; }
+      if (DEV && input.pressed.A && m.vrow === 2) { m.vol = false; m.confirm = true; return true; }
+      if (DEV && input.pressed.A && m.vrow === 3) { m.vol = false; m.open = false; testWeighIn(owner); return true; }
       if (input.pressed.MENU || input.pressed.B || (input.pressed.A && m.vrow < 2)) m.vol = false;
       return true;
     }
@@ -78,7 +83,7 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
     }
     if (m.vol) {
       const pw = 220, px = W / 2 - pw / 2, py = 30;
-      panel(px, py, pw, 122, '#14272b');
+      panel(px, py, pw, DEV ? 122 : 94, '#14272b');
       art('ui/icon_options', px + 8, py + 4);
       ctext('OPTIONS', W / 2, py + 9, UI.hi);
       [['SOUND FX', 'sfx'], ['MUSIC', 'music']].forEach(([lab, k], i) => {
@@ -89,11 +94,13 @@ export function makePause(owner, first) {        // first: 'cast' on the lake, '
         ctx.fillStyle = UI.frame; for (let t = 1; t < 10; t++) ctx.fillRect(bx + t * bw / 10, y + 2, 1, 8);
         text(`${Math.round(v * 100)}`, bx + bw + 6, y + 2, on ? UI.hi : UI.dim);
       });
-      text('RESET GAME', px + 12, py + 80, m.vrow === 2 ? '#ff6050' : UI.cream);
-      if (m.vrow === 2) text('Z', px + 96, py + 80, UI.dim);
-      text('TEST WEIGH-IN', px + 12, py + 94, m.vrow === 3 ? UI.hi : UI.cream);
-      if (m.vrow === 3) text('Z', px + 108, py + 94, UI.dim);
-      ctext('W/S PICK   A/D CHANGE   M MUTES ALL', W / 2, py + 110, UI.dim);
+      if (DEV) {
+        text('RESET GAME', px + 12, py + 80, m.vrow === 2 ? '#ff6050' : UI.cream);
+        if (m.vrow === 2) text('Z', px + 96, py + 80, UI.dim);
+        text('TEST WEIGH-IN', px + 12, py + 94, m.vrow === 3 ? UI.hi : UI.cream);
+        if (m.vrow === 3) text('Z', px + 108, py + 94, UI.dim);
+      }
+      ctext('W/S PICK   A/D CHANGE   M MUTES ALL', W / 2, py + (DEV ? 110 : 80), UI.dim);
       return;
     }
     m.items().forEach((k, i) => {                  // SNES-style: small framed icon, outlined label under it
