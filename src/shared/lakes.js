@@ -3,10 +3,11 @@
 //   src/shared/<id>.js  spot ellipses, spawn odds, species weights (generated)
 // tier: 0..3 — later lakes in the cycle roll more good/trophy fish (never fewer fish).
 import { LAKE_01 } from './lake_01.js';
+import { LAKE_01_POIS } from './lake_01_pois.js';   // extra spots for every cover area (tools/build-pois.py)
 import { HABITAT, SPOTS } from './tackle.js';
 
 export const LAKES = {
-  lake_01: { ...LAKE_01, name: 'DEER CREEK', tier: 0, temps: [160, 150, 140] },   // temps: raw by water layer (×0.4 = °F)
+  lake_01: { ...LAKE_01, spots: [...LAKE_01.spots, ...LAKE_01_POIS], name: 'DEER CREEK', tier: 0, temps: [160, 150, 140] },   // temps: raw by water layer (×0.4 = °F)
 };
 
 // Open water between the mapped spots: lower odds, mixed species.

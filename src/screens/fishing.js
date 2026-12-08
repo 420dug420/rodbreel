@@ -20,6 +20,7 @@ import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { loadScene, drawRows, drawObjects, drawFg, poke, stepObjects, shadeAt } from '../scene.js';
 import { SCENE_POOLS } from '../shared/scene_pools.js';
+import { SCENE_POOLS_GEN } from '../shared/scene_pools_gen.js';
 import { fxList } from '../fx.js';
 // 3 hard fade steps (SNES colour-math feel): faint = deep / cruising, half = closing on the lure, solid = hooked
 const FADE = [0.55, 0.75, 0.95];
@@ -63,7 +64,7 @@ let S, pause;
 // ---- scene choice: own art per POI, else a placeholder by habitat ----
 function sceneKeys(spot) {
   const green = ['pads', 'marsh'].includes(spot.habitat), n = hashStr(spot.id) % 3;
-  const pool = SCENE_POOLS[spot.id];
+  const pool = SCENE_POOLS[spot.id] || SCENE_POOLS_GEN[spot.id];
   const key = pool ? variantFor(state.tid, spot.id, pool) : spot.id;               // the day's field for this spot (seed)
   return [key, `scenes/placeholder_${(green ? 3 : 0) + (spot.id === 'open_water' ? 1 : n)}`];
 }

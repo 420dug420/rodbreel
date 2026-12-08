@@ -12,7 +12,7 @@ import numpy as np
 SRC = Path(sys.argv[1]); KIND = sys.argv[2]; KEY = sys.argv[3]; R = random.Random(int(sys.argv[4]) if len(sys.argv) > 4 else 7)
 ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT / 'assets' / 'scenes' / KEY; OUT.mkdir(parents=True, exist_ok=True)
 AB = SRC / 'art-bank'; W, H = 1920, 1536
-TEMPLATE = {'pads': 'west_pads/a', 'weeds': 'west_swamp/a', 'rocks': 'southeast_rocks/a', 'dam': 'marina/a'}[KIND]
+TEMPLATE = {'pads': 'west_pads/a', 'weeds': 'west_swamp/a', 'rocks': 'southeast_rocks/a', 'dam': 'marina/a', 'wood': 'west_snag/a', 'canopy': 'upstream_deadfall/a'}[KIND]
 T = SRC / 'fishing' / TEMPLATE
 def bank(prefix): return sorted(p for p in AB.glob(prefix + '-*.png'))
 def wl(prefix, side): return sorted(p for p in (AB / 'waterline').glob(f'{prefix}-*-{side}.png'))
@@ -61,6 +61,34 @@ elif KIND == 'weeds':
     for i in range(4):
         side = wl('stump', 'below'); k = R.randrange(len(side)); b = Image.open(side[k]).convert('RGBA'); a = Image.open(str(side[k]).replace('-below', '-above')).convert('RGBA')
         x, y = pt(); stamp(under, b, x, y, (b.width // 2, b.height - 2), 5, 4, shadow=True); stamp(fixed, a, x, y, (a.width // 2, a.height - 2))
+elif KIND == 'wood':                                             # fallen timber: logs and stumps over the bottom
+    pt = clusters(4, 60, 1200, 120)
+    for i in range(7):
+        f = R.choice(bank('drift') + bank('fork')); im = Image.open(f).convert('RGBA'); x, y = pt()
+        stamp(fixed, im, x, y, (im.width // 2, im.height // 2), 5, 4, shadow=True)
+    for i in range(5):
+        side = wl('stump', 'below'); k = R.randrange(len(side)); b = Image.open(side[k]).convert('RGBA'); a = Image.open(str(side[k]).replace('-below', '-above')).convert('RGBA')
+        x, y = pt(); stamp(under, b, x, y, (b.width // 2, b.height - 2), 5, 4, shadow=True); stamp(fixed, a, x, y, (a.width // 2, a.height - 2))
+    rp = clusters(4, 60, 1380, 70)
+    for i in range(70):
+        f = R.choice(bank('sedge')); im = Image.open(f).convert('RGBA'); x, y = rp()
+        objs.append({'asset': f'scenes/art-bank/{f.stem}', 'x': int(x), 'y': int(y), 'type': 'sway', 'pivot': [im.width // 2, im.height - 1], 'feature': 'sedge'})
+elif KIND == 'canopy':                                           # trees over the water: deep shade from the crowns, a few snags
+    from PIL import ImageDraw
+    sh = Image.new('L', (W, H)); d = ImageDraw.Draw(sh)
+    for i in range(9):
+        x, y = R.uniform(100, W - 100), R.uniform(40, 900); rx, ry = R.uniform(160, 320), R.uniform(90, 200)
+        d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=110)
+    sh = sh.filter(ImageFilter.GaussianBlur(40)); blob = Image.new('RGBA', (W, H), (6, 20, 22, 0)); blob.putalpha(sh); shade.alpha_composite(blob)
+    hm = np.array(sh) > 50; habitat[hm] = 5
+    pt = clusters(3, 60, 900, 120)
+    for i in range(4):
+        f = R.choice(bank('drift') + bank('fork')); im = Image.open(f).convert('RGBA'); x, y = pt()
+        stamp(fixed, im, x, y, (im.width // 2, im.height // 2), 5, 4, shadow=True)
+    rp = clusters(3, 60, 1380, 60)
+    for i in range(50):
+        f = R.choice(bank('sedge') + bank('cattail')); im = Image.open(f).convert('RGBA'); x, y = rp()
+        objs.append({'asset': f'scenes/art-bank/{f.stem}', 'x': int(x), 'y': int(y), 'type': 'sway', 'pivot': [im.width // 2, im.height - 1], 'feature': f.stem.split('-')[0]})
 elif KIND in ('rocks', 'dam'):
     if KIND == 'rocks':
         pt = clusters(6, 40, 1250, 110)
