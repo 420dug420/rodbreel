@@ -277,9 +277,11 @@ function wander(f) {
   swim(f, H8(f.h8), sp);
   f.depth += (f.depth0 - f.depth) * 0.01;
 }
+// retrieve speed each lure class wants (smoothed ft/frame; held reel ≈ 0.075, each tap adds a burst)
+const RETRIEVE = { top: [0.02, 0.09], dive: [0.05, 0.14], hold: [0.04, 0.12], rise: [0.06, 0.16], jig: [0.004, 0.05] };
 function leave(f, from) {                            // ROM kind 5: back off from the lure, then home again
   const L = from || S.lure || f;
-  f.kind = 5; f.leaveT = 70 + Math.floor(Math.random() * 40);
+  f.kind = 5; f.leaveT = 70 + Math.floor(Math.random() * 40); f.int = null; f.commit = false;
   f.h8 = toH8(Math.atan2(f.x - L.x, f.d - L.d));
 }
 function seesLure(f, L, mul) {
@@ -318,8 +320,21 @@ function updatePop() {
   for (const f of [...(S.pop || [])]) {
     if (!f.homePt) f.homePt = { x: f.x, d: f.d };
     if (f.kind === 1) {
-      if (!live || !seesLure(f, L, mul)) leave(f);
-      else {
+      if (!live || !seesLure(f, L, mul)) { if (S.fast || (L && L.d < NEAR_BOAT + 3)) f.spook = 300; leave(f); f.int = null; f.commit = false; }   // reeled fast or into the boat: spooked
+      else if (!f.commit) {
+        // follow, then decide: it trails a few ft behind the lure; a retrieve at the lure's own pace builds its interest,
+        // too fast or dead still wears it down. Full interest: it closes in (then the ROM bite check at the mouth).
+        const [lo, hi] = RETRIEVE[LURES[state.lureIdx].depthClass] || [0.03, 0.12], v = S.lureEma ?? 0;
+        if (f.int == null) f.int = 30;
+        f.int += v > hi ? -1.4 : v < lo ? -0.6 : 1;
+        if (f.int <= 0) { f.spook = 180; leave(f); f.int = null; continue; }   // lost interest: turns away
+        if (f.int >= 220) { f.commit = true; continue; }                  // ~3 s of good retrieve
+        const m = Math.hypot(L.x, L.d) || 1, tx = L.x + L.x / m * 4, td = L.d + L.d / m * 4;   // 4 ft behind the lure (away from the boat)
+        const gap = Math.hypot(tx - f.x, td - f.d), want = Math.atan2(tx - f.x, td - f.d);
+        swim(f, gap < 2 ? Math.atan2(L.x - f.x, L.d - f.d) : want, gap < 1.5 ? Math.min(CHASE_FTS[f.type || 0] / 60, (S.lureSpd || 0) + 0.005) : CHASE_FTS[f.type || 0] / 60 * 0.7, 0.12);
+        f.depth += Math.sign((L.depth || 0) - f.depth) * Math.min(0.05, Math.abs((L.depth || 0) - f.depth));
+        move(f); continue;
+      } else {
         const m = Math.hypot(L.x - f.x, L.d - f.d), want = Math.atan2(L.x - f.x, L.d - f.d);
         const chase = CHASE_FTS[f.type || 0] / 60, sp = m < MOUTH ? Math.min(chase, (S.lureSpd || 0) + 0.01) : chase;   // at the lure: keep pace with it
         swim(f, m < 3 ? want : H8(toH8(want)), sp, 0.2);              // 8 headings; straight in for the last few ft
@@ -334,7 +349,7 @@ function updatePop() {
     }
     if (f.kind === 5) {
       swim(f, H8(f.h8), CHASE_FTS[f.type || 0] / 60, 0.14); move(f);
-      if (--f.leaveT <= 0) { f.kind = 0; f.spook = 0; }
+      if (--f.leaveT <= 0) f.kind = 0;                              // a spooked fish stays wary (f.spook counts down at home)
       continue;
     }
     f.kind = 0;
@@ -419,16 +434,29 @@ function updateFight() {
     const pick = r() * (SURF.shake + SURF.roll + 0.15);
     if (r() < 0.45 + SURF.shake * 0.3) { const c = pick < SURF.shake ? 'head_shake' : pick < SURF.shake + SURF.roll ? 'surface_roll' : 'tail_slap'; F.surf = surfStart(F, c, r() < 0.5 ? -1 : 1); if (F.surf && c === 'head_shake') F.surf.until = performance.now() + 900 + r() * 700; }
   }
-  // movement: a run takes line, mostly straight out; otherwise reeling brings it in (~4 ft/s)
-  if (F.run) { F.d += 0.1 * F.tired; F.x += F.dir * 0.05 * F.tired; }
-  else { F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.04; if (reeling) { F.d -= 0.07; F.x *= 0.997; } }
+  // movement: a run takes line (more of it if you let it go), mostly straight out; otherwise reeling brings it in
+  // (~4 ft/s; rod up while reeling ~5.5 ft/s)
+  const haul = reeling && ry > 0;
+  if (F.run) { F.d += (reeling ? 0.05 : 0.1) * F.tired; F.x += F.dir * 0.05 * F.tired; }
+  else { F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.04; if (reeling) { F.d -= haul ? 0.095 : 0.07; F.x *= 0.997; } }
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
-  // strain (ROM pull-sum): see shared/fight.js. No line snaps in the last 3 hours (18:00-21:00 local).
-  const out = strainStep(F, reeling, rx, ry, r, state.localHour() >= RULES.closeHour - 3);
-  S.tension = lineMeter(F, reeling, rx, ry);                       // LINE bar: load + strain counter (shared/fight.js)
-  if (out === 'snap') { state.loseLure(LURES[state.lureIdx].id); return reset('snap'); }
-  if (out === 'escape') return reset('off');
-  if (!reeling) { if (++F.slackT >= SLACK_FRAMES) return reset('off'); } else F.slackT = 0;   // 5 s without reeling
+  // tension: one smooth value, 0-100. It drifts toward a level set by what you and the fish are doing, so the bar
+  // glides instead of jumping:
+  //   reeling into a run   -> climbs hard (let it run!)      run, not reeling -> eases off (the drag gives line)
+  //   reeling, no run      -> settles at a level by the fish's size and freshness; rod up while reeling adds to it
+  //   not reeling          -> falls away toward slack
+  // 100: it gets off (92%) or the line snaps (8%; never in the last 3 hours, 18:00-21:00 local).
+  const size = Math.min(1, F.lb / 10), fresh = F.tired;
+  const goal = F.run ? (reeling ? 115 : 18 + 20 * size) : reeling ? (22 + 38 * size) * fresh + (haul ? 22 : 0) : 4;
+  const rate = F.run && reeling ? 0.018 + 0.014 * size : goal > (F.ten ?? 0) ? 0.02 : 0.03;   // reeling into a run: about 1.5 s to the limit
+  F.ten = (F.ten ?? 15) + (goal - (F.ten ?? 15)) * rate;
+  S.tension = Math.round(Math.max(0, Math.min(100, F.ten)));       // LINE bar
+  if (F.ten >= 100) {
+    if (state.localHour() < RULES.closeHour - 3 && r() < 0.08) { state.loseLure(LURES[state.lureIdx].id); return reset('snap'); }
+    return reset('off');
+  }
+  if (!reeling && !F.run) { if (++F.slackT >= SLACK_FRAMES) return reset('off'); } else F.slackT = 0;   // 5 s slack (not reeling, not a run): it throws the hook
+  if (F.slackT > 90) S.tension = -1;                                  // the bar warns: SLACK (it will throw the hook)
   if (F.d <= 6 && performance.now() - F.start < minFightMs(F.max)) { F.d = 6; if (!F.surf) { F.surf = surfStart(F, 'head_shake', r() < 0.5 ? -1 : 1); if (F.surf) F.surf.until = performance.now() + 1200; } return; }
   if (F.d <= 6) { S.mode = 'landing'; sfx('splash_m'); loop('reel_load', 0); loop('drag', 0); if (F.pop && !online()) markCaught(state.tid, S.spot.id, F.pop.slot); land(F.fishId).then(res => go(window.screens.caught, { fish: F, res })).catch(() => reset('off')); }
 }
@@ -587,7 +615,7 @@ export const fishingScreen = {
         L.x += (ux * cb - ud * sb) * step; L.d += (ud * cb + ux * sb) * step;
         L.x = Math.max(-halfWidth(L.d), Math.min(halfWidth(L.d), L.x));
       }
-      S.lureSpd = step;
+      S.lureSpd = step; S.lureEma = (S.lureEma ?? step) * 0.96 + step * 0.04;   // smoothed retrieve speed (ft/frame) for the followers
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { enterWater(); }
       if (L.d <= 4 || input.pressed.B) reset();
     } else if (S.mode === 'nibble') {
