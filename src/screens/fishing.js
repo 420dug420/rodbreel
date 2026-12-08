@@ -45,7 +45,7 @@ import { DEPTHFX, drawDeep, drawMid, drawSky, drawNear, drawCanopyShade, bottomO
 import { loadImages } from '../engine.js';
 import { DEPTH2, drawStack, layerShift, fishShadow, lureShadow, ZBED, ZFISH } from '../depthfx2.js';
 import { setShadowHook } from '../uwfish.js';
-import { ROMFISH, drawRomFish } from '../romfish.js';
+import { ROMFISH, drawRomFish, romSurfReady, startRomSurface, drawRomSurface, romSurfDone } from '../romfish.js';
 import { setPadShadows } from '../scene.js';
 
 const W = CONFIG.W, H = CONFIG.H;
@@ -360,7 +360,8 @@ function headingOf(f) {
 }
 
 // surface clips: largemouth uses the build that matches its weight
-const surfStart = (F, clip, dir) => { const s = startSurface(surfId(F), clip, dir); if (s) sfx(F.lb >= 7 ? 'splash_b' : 'splash_m'); return s; };   // surface moments splash
+// ROM fish: only head shake, vertical jump and lateral jump (a jump is one or the other, 50/50), sized by the fish
+const surfStart = (F, clip, dir) => { const s = ROMFISH && romSurfReady() ? startRomSurface(F.lb, clip === 'jump' ? (r() < 0.5 ? 'vjump' : 'ljump') : 'shake', dir) : startSurface(surfId(F), clip, dir); if (s) sfx(F.lb >= 7 ? 'splash_b' : 'splash_m'); return s; };   // surface moments splash
 const surfId = F => { const id = SPECIES[F.sp].id; if (id !== 'largemouth_bass') return id; const b = 'largemouth_' + buildFor(F.lb); return surfaceReady(b) ? b : id; };
 // ---- the day's fish at this spot (population.js): roaming from the start, spooked by a lure landing on them ----
 function homePoint(rr) {
@@ -407,7 +408,7 @@ function updateFight() {
   if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = RUN.gapMin + r() * RUN.gapRand; } }
   else if (--F.nextRun <= 0) {
     if (startRun(F, r)) {
-      if (F.lb >= 3.5 && r() < SURF.jump) F.surf = surfStart(F, 'jump', F.dir);     // medium and big fish jump; small ones don't
+      if ((F.lb >= 3.5 || ROMFISH) && r() < SURF.jump) F.surf = surfStart(F, 'jump', F.dir);     // ROM sprites: every size has its jumps; old art: medium and big only
     } else F.nextRun = 120;
   }
   // between runs: now and then a roll, tail slap or a burst of head shakes at the surface (looks only)
@@ -755,7 +756,12 @@ export const fishingScreen = {
     drawObjects(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'over');
     // fish breaking the surface: above water and pads, under overhanging cover (fg)
     if (S.mode === 'fight' && S.F && S.F.surf) {
-      const F = S.F, s = F.surf, fr = surfaceFrame(s, s.until);
+      const F = S.F, s = F.surf;
+      if (s.rom) {
+        if (romSurfDone(s)) { F.x += s.landPx / k(F.d); F.surf = null; F.poseT = 0; }
+        else { const p = toScreen(F.x, F.d); if (p.vis) drawRomSurface(s, p.x, p.y); }
+      } else {
+      const fr = surfaceFrame(s, s.until);
       if (fr < 0) {                                             // clip over: back underwater where it landed
         if (s.clip === 'jump') F.x += reentryPx(s, s.scale || 1) / k(F.d);
         F.surf = null; F.poseT = 0;
@@ -763,6 +769,7 @@ export const fishingScreen = {
         const p = toScreen(F.x, F.d);
         if (!s.scale) s.scale = Math.max(0.75, Math.min(1.5, Math.round(streakLen(F.lb, persp(F.d)) / profileLen(s.id) * 4) / 4));
         if (p.vis) drawSurface(s, fr, p.x, p.y, s.scale, waterAt(p.x, p.y), S.sc.depthAt ? S.sc.depthAt(p.x + S.camX, p.y + S.camY) : 1);
+      }
       }
     }
     if (lureNow && !sunk) drawLureNow();

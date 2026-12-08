@@ -128,3 +128,53 @@ export function drawRomFish(f, lb, x, y, angle, depthFt, opts = {}) {
   }
   return true;
 }
+
+// ---- surface events (ROM frames): head shake, vertical jump, lateral jump — by size class ----
+export const ROM_SURF_ART = ['fish_rom/surface_small', 'fish_rom/surface_medium', 'fish_rom/surface_large'];
+let SURF = null;
+fetch('assets/fish_rom/surface.json', { cache: 'no-store' }).then(r => r.json()).then(j => { SURF = j; }).catch(() => {});
+export const romSurfReady = () => !!SURF && ROM_SURF_ART.every(n => getImage(n));
+// type: 'shake' | 'vjump' | 'ljump'. dir: +1 right, -1 left (frames face right; mirrored for left)
+export function startRomSurface(lb, type, dir, until) {
+  if (!romSurfReady()) return null;
+  const { block, scale } = sizeFor(lb), F = SURF[block], len = 60 * scale;
+  let steps;                                                   // [clip, index, ms, x0, x1, lift0, lift1] (x in sprite lengths, lift 0..1)
+  if (type === 'shake') steps = null;
+  else if (type === 'vjump') steps = [['emerge', 0, 130, 0, 0, 0, 0.55], ['emerge', 0, 150, 0, 0, 0.55, 1], ['emerge', 0, 110, 0, 0, 1, 0.3], ['splash', 0, 230, 0, 0, 0, 0], ['drops', 0, 170, 0, 0, 0, 0]];
+  else {
+    const n = F.arcs.length, span = 1.4; steps = [['emerge', 0, 110, 0, 0.1, 0, 0.2]];
+    for (let i = 0; i < n; i++) { const a = 0.1 + (span - 0.2) * i / n, b = 0.1 + (span - 0.2) * (i + 1) / n; steps.push(['arcs', i, 105, a, b, Math.sin(Math.PI * a / span), Math.sin(Math.PI * b / span)]); }
+    steps.push(['dive', 0, 105, span - 0.1, span, 0.25, 0]);
+    if (F.down) steps.push(['down', 0, 90, span, span, 0, 0]);
+    steps.push(['splash', 0, 230, span, span, 0, 0], ['drops', 0, 170, span, span, 0, 0]);
+  }
+  return { rom: true, type, block, scale, len, dir: dir < 0 ? -1 : 1, t0: performance.now(), steps, until: until || performance.now() + 900 + Math.random() * 700,
+           landPx: type === 'ljump' ? (dir < 0 ? -1 : 1) * 1.4 * len : 0 };
+}
+// current step, or null when it has finished
+function stepOf(s, now) {
+  const t = now - s.t0;
+  if (!s.steps) { if (now > s.until) return null; const i = Math.floor(t / 95) % 4; return ['shake', i, 0, 0, 0, 0, 0, 0]; }
+  let acc = 0;
+  for (const st of s.steps) { if (t < acc + st[2]) return [...st, (t - acc) / st[2]]; acc += st[2]; }
+  return null;
+}
+export const romSurfDone = s => !stepOf(s, performance.now());
+// (x, y): where the fish meets the water
+export function drawRomSurface(s, x, y) {
+  const st = stepOf(s, performance.now()); if (!st) return false;
+  const [clip, i, , x0, x1, l0, l1, k] = st, fr = SURF[s.block][clip][Math.min(i, SURF[s.block][clip].length - 1)]; if (!fr) return true;
+  const im = getImage('fish_rom/surface_' + s.block), w = fr.w * s.scale, h = fr.h * s.scale;
+  const dx = (x0 + (x1 - x0) * k) * s.len * s.dir, lift = (l0 + (l1 - l0) * k) * s.len * 0.55;
+  const air = clip === 'arcs' || clip === 'dive';
+  const cx = x + dx, by = y - lift + (air ? h / 2 : 0);          // in the air: centred on the arc; otherwise sitting on the water line
+  if (air && lift > 2) {                                          // its shadow on the water under the leap
+    ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#04100c';
+    ctx.fillRect(Math.round(cx - w * 0.35), Math.round(y + 2), Math.round(w * 0.7), 2); ctx.restore();
+  }
+  ctx.save(); ctx.imageSmoothingEnabled = s.scale !== 1;
+  ctx.translate(Math.round(cx), Math.round(by)); if (s.dir < 0) ctx.scale(-1, 1);
+  ctx.drawImage(im, fr.x, fr.y, fr.w, fr.h, Math.round(-w / 2), Math.round(-h + h * 0.15), Math.round(w), Math.round(h));
+  ctx.restore();
+  return true;
+}
