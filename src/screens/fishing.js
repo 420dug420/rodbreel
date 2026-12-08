@@ -660,7 +660,7 @@ export const fishingScreen = {
     const BVF = D2 ? { x: SB.x - SF.x, y: SB.y - SF.y } : null;                                  // bed vs fish plane
     const sink = (p, dep) => {
       if (D2) return p.y >= VU ? p : { ...p, x: p.x + SF.x, y: p.y + SF.y };             // Z 0.6 plane
-      if (!DFX || !split() || p.y >= VU) return p; const s2 = sinkShift(OFF, dep); return { ...p, x: p.x + s2.x, y: p.y + s2.y }; };
+      if (!DFX) return p; const s2 = sinkShift(OFF, dep); return { ...p, x: p.x + s2.x, y: p.y + s2.y }; };   // always applied: no jump when a fish crosses the split
     setShadowHook(D2 ? (c, x, y, dep) => fishShadow(c, x, y, dep, S.bottom || 12, BVF) : null);
     if (D2) drawStack(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame);
     if (D2 && S.lure && S.mode !== 'casting' && !(S.mode === 'fight' && S.F)) {                  // lure shadow on the bed, under everything
@@ -670,11 +670,12 @@ export const fishingScreen = {
     else if (DFX) drawDeep(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, state.weather, hour);
     else drawRows(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'under');      // water + bottom shadows; pads come after the fish
     if (D2) { drawStack(S.sc, baseX(), b + VU, baseX(), b + VU, VW, VPANEL, S.frame, VU); drawObjects(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW, 'over'); }
+    else if (DFX) { drawDeep(S.sc, baseX(), b + VU, baseX(), b + VU, VW, VPANEL, S.frame, wind, state.weather, hour, VU); drawObjects(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW, 'over'); }   // panel: same graded water, no seam
     else drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
     // fish: drawn while any part of the body can be in view (not only the mouth), clipped to the upper view
-    const near = p => p.vis || (split() && p.x > -90 && p.x < VW + 90 && p.y > -90 && p.y < VU + 90);
+    const near = () => true;                                                  // every fish, every frame (off-screen ones are simply clipped)
     ctx.save(); if (split()) { ctx.beginPath(); ctx.rect(0, 0, VW, VU); ctx.clip(); }
     beginUw();                                                                // fish near the surface wait for the water layer
     const f = S.fish;

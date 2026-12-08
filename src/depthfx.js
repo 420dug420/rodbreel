@@ -93,7 +93,8 @@ function light(weather, hour) {
 }
 
 // bottom + caustics + far motes + rays (before the fish)
-export function drawDeep(sc, camX, camY, bx, by, VW, VU, t, wind, weather, hour) {
+const BUFS = {};
+export function drawDeep(sc, camX, camY, bx, by, VW, VU, t, wind, weather, hour, dstY = 0) {
   const P = prep(sc), off = bottomOffset(camX, camY, bx, by);
   const sx = Math.max(0, Math.min(sc.w - VW, camX - off.x)), sy0 = Math.max(0, Math.min(sc.h - VU, camY - off.y));
   // refraction: rows of 2 slide sideways on a slow travelling wave, stronger in wind
@@ -101,20 +102,20 @@ export function drawDeep(sc, camX, camY, bx, by, VW, VU, t, wind, weather, hour)
   for (let y = 0; y < VU; y += 2) {
     const dx = Math.round(Math.sin((sy0 + y) * 0.085 + t * 0.045) * amp + Math.sin((sy0 + y) * 0.031 - t * 0.02) * amp * 0.6);
     const hh = Math.min(2, VU - y);
-    ctx.drawImage(P.bottom, Math.round(sx), Math.round(sy0 + y), VW + 4, hh, dx - 2, y, VW + 4, hh);
+    ctx.drawImage(P.bottom, Math.round(sx), Math.round(sy0 + y), VW + 4, hh, dx - 2, dstY + y, VW + 4, hh);
   }
   const L = light(weather, hour);
-  // caustics: tiled, drifting with the bottom, masked to the sunny shallows
-  if (L > 0.15) {
+  // caustics: tiled, drifting with the bottom, masked to the shallows (kept faintly at night too, so the water stays alive)
+  {
     const C = caustics(), fr = C[Math.floor(t / 4) % CN];
-    if (!buf || buf.width !== Math.ceil(VW) || buf.height !== Math.ceil(VU)) buf = cv(Math.ceil(VW), Math.ceil(VU));
+    const bk = Math.ceil(VW) + 'x' + Math.ceil(VU), buf = BUFS[bk] || (BUFS[bk] = cv(Math.ceil(VW), Math.ceil(VU)));
     const g = buf.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, buf.width, buf.height); g.imageSmoothingEnabled = false;
     const S2 = CT * 2, ox = -((sx + t * 0.15) % S2), oy = -((sy0 + t * 0.08) % S2);
     for (let y = oy; y < VU; y += S2) for (let x = ox; x < VW; x += S2) g.drawImage(fr, Math.round(x), Math.round(y), S2, S2);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(P.mask, Math.round(sx), Math.round(sy0), buf.width, buf.height, 0, 0, buf.width, buf.height);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.5, 0.42 * L); ctx.drawImage(buf, 0, 0); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.max(0.16, Math.min(0.5, 0.42 * L)); ctx.drawImage(buf, 0, dstY); ctx.restore();
   }
-  if (!FULL) return;
+  if (!FULL || dstY) return;
   drawMotes(camX, camY, VW, VU, t, 0, L);
   // sun shafts from the upper left, swaying; they slide at mid-water speed
   if (L > 0.3) {
