@@ -41,13 +41,15 @@ function shadeMul(p) {
 function waterAt(x, y) { if (S && S.sc && S.sc.waterAt) return S.sc.waterAt(x + S.camX, y + S.camY); try { const d = ctx.getImageData(Math.max(0, Math.round(x) - 1), Math.max(0, Math.round(y) - 1), 3, 3).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) m[j] += d[i + j] / 9; return m.map(Math.round); } catch { return [32, 56, 32]; } }
 const ROMSHADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).has('romshadow');
 import { getImage as _img } from '../engine.js';   // crankbait sprite
+import { DEPTHFX, drawDeep, drawMid, drawSky, drawNear, drawCanopyShade, bottomOffset, sinkShift, CANOPY_ASSETS } from '../depthfx.js';
+import { loadImages } from '../engine.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
 // Scene zoom: the water is drawn at Z (0.75 = see a third more of the field). The scene works in a virtual
 // screen VW x VH; the HUD stays at the real screen size. ?zoom=1 / 0.75 / 0.5 to compare.
 const ZQ = typeof location !== 'undefined' ? parseFloat(new URLSearchParams(location.search).get('zoom')) : NaN;
-const Z = ZQ > 0 && ZQ <= 1 ? ZQ : 0.75;
+const Z = ZQ > 0 && ZQ <= 1.5 ? ZQ : 0.75;
 const VW = W / Z, VH = H / Z, VU = U / Z, VPANEL = PANEL / Z;
 const MAXFT_OLD = 130;                       // strip / tall scenes: depth in ft (bottom edge → 130)
 // Longcast fields (1920×1536, flat, boat anchor from cast-layout.json): a fixed px-per-ft. ROM timing check in the
@@ -479,6 +481,7 @@ export const fishingScreen = {
     if (arg.resume && S) { reset(); return; }
     S = newScene(arg); window.__S = S; window.__fieldToFt = fieldToFt;   // test hooks
     const [key, fallback] = arg.sceneKey ? [arg.sceneKey, null] : sceneKeys(arg.spot), mine = S;
+    if (DEPTHFX) loadImages(CANOPY_ASSETS);
     loadScene(key, fallback).then(sc => { if (S === mine) { S.sc = sc; S.camX = baseX(); S.camY = base(); spawnPop(); } });
   },
   update() {
@@ -608,14 +611,18 @@ export const fishingScreen = {
     const b = base(), wind = WIND[state.weather] ?? 0.3;
     // upper view (follows the action) and player panel (fixed, scene bottom) — both animated
     ctx.save(); ctx.scale(Z, Z); ctx.imageSmoothingEnabled = Z < 1; ctx.imageSmoothingQuality = 'high';   // scene at zoom Z
-    drawRows(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'under');      // water + bottom shadows; pads come after the fish
+    const DFX = DEPTHFX && S.sc.v2, hour = state.localHour ? state.localHour() : 12;
+    const OFF = DFX ? bottomOffset(S.camX, S.camY, baseX(), base()) : { x: 0, y: 0 };
+    const sink = (p, dep) => { if (!DFX || !split() || p.y >= VU) return p; const s2 = sinkShift(OFF, dep); return { ...p, x: p.x + s2.x, y: p.y + s2.y }; };
+    if (DFX) drawDeep(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, state.weather, hour);
+    else drawRows(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'under');      // water + bottom shadows; pads come after the fish
     drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
     beginUw();                                                                // fish near the surface wait for the water layer
     const f = S.fish;
     for (const f of S.pop || []) {
-      const p = toScreen(f.x, f.d); if (!p.vis) continue;
+      const p = sink(toScreen(f.x, f.d), f.depth); if (!p.vis) continue;
       const ang = headingOf(f);
       const turn = f.prevAng == null ? 0 : Math.atan2(Math.sin(ang - f.prevAng), Math.cos(ang - f.prevAng)); f.prevAng = ang; f.turn = (f.turn || 0) * 0.85 + turn;
       if (!(--f.poseT > 0)) {
@@ -631,7 +638,7 @@ export const fishingScreen = {
     }
     // fish: pale see-through streak in 4 snapped poses (look taken from the original, our drawing)
     if (f && S.enc) {
-      const p = toScreen(f.x, f.d);
+      const p = sink(toScreen(f.x, f.d), f.depth);
       if (p.vis) {
         const ang = headingOf(f);                                                  // head-up = 0, clockwise; held when nearly still
         if (ROMSHADOW) { const sil = silhouette(S.enc.sp, S.enc.lb, ang, persp(f.d)); ctx.drawImage(sil, Math.round(p.x - sil.width / 2), Math.round(p.y - sil.height / 2)); }
@@ -656,7 +663,7 @@ export const fishingScreen = {
     // fight fish
     let end = null;
     if (S.mode === 'fight' && S.F) {
-      const F = S.F, p = toScreen(F.x, F.d), s = persp(F.d);
+      const F = S.F, p = sink(toScreen(F.x, F.d), F.surf ? 0 : 3), s = persp(F.d);
       if (p.vis) {
         if (F.surf) { /* at the surface: drawn above the pads, after the scene objects */ }
         else if (ROMSHADOW) {
@@ -693,7 +700,7 @@ export const fishingScreen = {
     const lureNow = !(S.mode === 'fight' && S.F) && S.lure, sunk = lureNow && S.mode !== 'casting' && (S.lure.depth || 0) >= 0.5;
     const drawLureNow = () => {
       const L = S.lure, lift = S.mode === 'casting' ? Math.sin(L.t * Math.PI) * (18 + L.td * 0.5) : 0;
-      const end = toScreen(L.x, L.d, lift);
+      const end = sink(toScreen(L.x, L.d, lift), S.mode === 'casting' ? 0 : L.depth || 0);
       const crank = LURES[state.lureIdx].id === 'crank' && _img('fx/crankbait');
       // F: mid-flight the lure is nearer the camera → drawn bigger (up to 2.5× at the top of the arc), whole-pixel steps
       const big = 1.75 * (S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1);   // drawn large enough to read, like the original
@@ -713,7 +720,10 @@ export const fishingScreen = {
     if (sunk) drawLureNow();
     waterLayer(wind);                                                         // green water over everything underwater
     flushTopUw();                                                             // fish in the top 2 ft: above it, clearer
-    surfaceLines(wind);                                                       // the water's ripple lines over the fish
+    const TREES = S.spot.habitat === 'laydown' || /deadfall|snag|canopy|wood/.test(S.spot.id + (S.spot.kind || ''));
+    if (DFX) { drawMid(S.camX, S.camY, VW, VU, S.frame, state.weather, hour); drawCanopyShade(S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, TREES); }
+    else surfaceLines(wind);                                                  // the water's ripple lines over the fish (depth pass: once, with the props)
+    if (DFX) drawSky(S.sc, S.camX, S.camY, VW, VU, S.frame, wind, state.weather, hour, y => LC() ? (S.sc.anchor[1] - y) / PXFT : fieldToFt(0, y).d);
     drawObjects(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'over');
     // fish breaking the surface: above water and pads, under overhanging cover (fg)
     if (S.mode === 'fight' && S.F && S.F.surf) {
@@ -730,6 +740,7 @@ export const fishingScreen = {
     if (lureNow && !sunk) drawLureNow();
     // foreground overlay (branches, near reeds) sits in front of lure / fish
     if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, VU, VW); drawFg(S.sc, baseX(), b + VU, VU, VPANEL, VW); }
+    if (DFX) drawNear(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, TREES);
     // split line: drawn once the action has left the player panel
     if (split()) { ctx.fillStyle = '#000'; ctx.fillRect(0, VU - 1, VW, 3); }
     ctx.restore();
