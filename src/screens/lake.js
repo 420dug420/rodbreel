@@ -103,7 +103,10 @@ export const lakeScreen = {
     else if (input.down.down) b.v = Math.max(-0.6, b.v - 0.06);
     else b.v *= 0.985;
     const nx = b.x + Math.cos(b.a) * b.v, ny = b.y + Math.sin(b.a) * b.v;
-    if (boatOk(nx, ny)) { b.x = nx; b.y = ny; } else { if (Math.abs(b.v) > 0.3) sfx('bump', { vol: Math.min(1, Math.abs(b.v) / 1.5) }); b.v *= -0.25; }     // bump: mask already includes hull clearance
+    if (boatOk(nx, ny)) { b.x = nx; b.y = ny; }
+    else if (boatOk(nx, b.y) && Math.abs(nx - b.x) > 0.05) { b.x = nx; b.v *= 0.92; }          // glide along the shore instead of sticking
+    else if (boatOk(b.x, ny) && Math.abs(ny - b.y) > 0.05) { b.y = ny; b.v *= 0.92; }
+    else { if (Math.abs(b.v) > 0.3) sfx('bump', { vol: Math.min(1, Math.abs(b.v) / 1.5) }); b.v *= -0.25; }     // bump: mask already includes hull clearance
     // other players' boats are solid: overlapping hulls push apart and the bump knocks your speed back
     for (const [id, o] of others) {
       if (id === state.profile.id || o.x == null) continue;
