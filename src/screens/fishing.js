@@ -708,7 +708,8 @@ export const fishingScreen = {
             const thrash = !F.run && (S.frame + (F.seed | 0)) % 48 < 14;                      // between runs: a burst of curls now and then
             const ok = drawRomFish(F, F.lb, p.x, p.y, F.angS, 3, { mode: thrash ? 'thrash' : 'swim', speed: F.run ? 0.2 : 0.06, alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame });
             const id = LURES[state.lureIdx].id;                                   // the lure stays in its mouth
-            if (ok && LURE_ART[id]) drawLure(id, p.x + Math.sin(F.angS) * 2, p.y - Math.cos(F.angS) * 2, rowFor(Math.sin(F.angS), -Math.cos(F.angS)), true, { centred: true, depthFt: 3, water: F.water, scale: 1.75 });
+            const lr = rowFor(Math.sin(F.angS), -Math.cos(F.angS)), lh = (lureCentre(id, lr).len || 16) * 1.75 * 0.4;
+            if (ok && LURE_ART[id]) drawLure(id, p.x + Math.sin(F.angS) * lh, p.y - Math.cos(F.angS) * lh, lr, true, { centred: true, depthFt: 3, water: F.water, scale: 1.75 });
             return ok; })()) { /* ROM fish */ }
           else if (uwReady(SPECIES[F.sp].id)) {                               // sprite fish: turn smoothly toward the thrash heading, kick faster
             // as in the original: a steady heading with a little wobble — away (and to the side) on a run,
@@ -744,6 +745,11 @@ export const fishingScreen = {
       if (Math.hypot(gnd.x - L.sx, gnd.y - L.sy) > 1.5) { L.row = rowFor(gnd.x - L.sx, gnd.y - L.sy); L.movedAt = S.frame; L.sx = gnd.x; L.sy = gnd.y; }
       if (S.mode !== 'casting' && (S.frame % 10 === 0 || !L.water)) L.water = waterAt(end.x, end.y);
       const moving = S.frame - (L.movedAt || -99) < 20, id = LURES[state.lureIdx].id;
+      const inMouth = (S.mode === 'nibble' || S.mode === 'bite') && S.fish && S.fish.ang != null && LURE_ART[id];
+      if (inMouth) {                                                       // mouthed: in line with the fish, back end in its mouth, nose out
+        const a = S.fish.ang, row = rowFor(Math.sin(a), -Math.cos(a)), half = (lureCentre(id, row).len || 16) * big * 0.4;
+        if (end.vis) drawLure(id, end.x + Math.sin(a) * half, end.y - Math.cos(a) * half, row, true, { centred: true, depthFt: L.depth || 0, water: L.water, scale: big });
+      } else
       if (end.vis && LURE_ART[id] && drawLure(id, end.x, end.y, L.row || 0, moving || S.mode === 'casting', { centred: true, depthFt: L.depth || 0, water: L.water, scale: big, air: S.mode === 'casting', bed: S.sc.depthAt ? S.sc.depthAt(end.x + S.camX, end.y + S.camY) : 1 })) { /* drawn */ }
       else if (end.vis) { ctx.save(); ctx.translate(Math.round(end.x), Math.round(end.y)); ctx.scale(big, big);
         if (crank) { ctx.rotate(Math.atan2(L.x, L.d)); ctx.drawImage(crank, -4, -8); }

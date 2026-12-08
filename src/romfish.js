@@ -140,7 +140,7 @@ export const ROM_SURF_ART = ['fish_rom/surface_small', 'fish_rom/surface_medium'
 let SURF = null;
 fetch('assets/fish_rom/surface.json', { cache: 'no-store' }).then(r => r.json()).then(j => { SURF = j; }).catch(() => {});
 export const romSurfReady = () => !!SURF && ROM_SURF_ART.every(n => getImage(n));
-// type: 'shake' | 'vjump' | 'ljump'. dir: +1 right, -1 left (frames face right; mirrored for left)
+// type: 'shake' | 'vjump' | 'ljump'. dir: +1 right, -1 left (the ROM frames face left; mirrored for right)
 export function startRomSurface(lb, type, dir, until) {
   if (!romSurfReady()) return null;
   const { block, scale } = sizeFor(lb), F = SURF[block], len = 60 * scale;
@@ -179,7 +179,7 @@ export function drawRomSurface(s, x, y) {
     ctx.fillRect(Math.round(cx - w * 0.35), Math.round(y + 2), Math.round(w * 0.7), 2); ctx.restore();
   }
   ctx.save(); ctx.imageSmoothingEnabled = s.scale !== 1;
-  ctx.translate(Math.round(cx), Math.round(by)); if (s.dir < 0) ctx.scale(-1, 1);
+  ctx.translate(Math.round(cx), Math.round(by)); if (s.dir > 0) ctx.scale(-1, 1);   // ROM jump frames face left: mirror for a jump to the right
   ctx.drawImage(im, fr.x, fr.y, fr.w, fr.h, Math.round(-w / 2), Math.round(-h + h * 0.15), Math.round(w), Math.round(h));
   ctx.restore();
   return true;

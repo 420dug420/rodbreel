@@ -57,5 +57,5 @@ export function lureCentre(lureId, row) {
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, row * 48, 48, 48, 0, 0, 48, 48);
   const d = g.getImageData(0, 0, 48, 48).data; let x0 = 48, y0 = 48, x1 = -1, y1 = -1;
   for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (d[(y * 48 + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const r = x1 < 0 ? [0, 0] : [(x0 + x1 + 1) / 2 - 24, (y0 + y1 + 1) / 2 - 24]; bounds.set(key, r); return r;
+  const r = x1 < 0 ? [0, 0] : [(x0 + x1 + 1) / 2 - 24, (y0 + y1 + 1) / 2 - 24]; r.len = x1 < 0 ? 0 : Math.max(x1 - x0, y1 - y0) + 1; bounds.set(key, r); return r;
 }
