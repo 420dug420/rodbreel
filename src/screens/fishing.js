@@ -408,7 +408,7 @@ function updateFight() {
   if (F.run) { if (--F.runT <= 0) { F.run = 0; F.nextRun = RUN.gapMin + r() * RUN.gapRand; } }
   else if (--F.nextRun <= 0) {
     if (startRun(F, r)) {
-      if ((F.lb >= 3.5 || ROMFISH) && r() < SURF.jump) F.surf = surfStart(F, 'jump', F.dir);     // ROM sprites: every size has its jumps; old art: medium and big only
+      if (F.lb >= (ROMFISH ? 3 : 3.5) && r() < SURF.jump) F.surf = surfStart(F, 'jump', F.dir);     // under 3 lb: no jumps, head shakes only
     } else F.nextRun = 120;
   }
   // between runs: now and then a roll, tail slap or a burst of head shakes at the surface (looks only)
