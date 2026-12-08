@@ -9,7 +9,9 @@
 //   vignette
 import { ctx, getImage } from './engine.js';
 
-export const DEPTHFX = typeof location !== 'undefined' && new URLSearchParams(location.search).get('depth') === '1';
+const DQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('depth') : null;
+export const DEPTHFX = DQ !== '0' && DQ !== '2';          // on by default (look B); ?depth=0 off
+export const FULL = DQ === '1';                           // ?depth=1: + shafts, specks, sky, canopy, vignette (first mock)
 const PB = 0.82;                                   // bottom moves at 82% of the camera
 const LIGHT = [1, 1.15, 0.55, 0.45, 0.35, 0.85, 0.2, 0.4];
 const SKY = [[150, 196, 220], [165, 210, 232], [150, 160, 168], [128, 140, 150], [112, 124, 134], [150, 190, 210], [80, 88, 98], [170, 176, 180]];
@@ -112,6 +114,7 @@ export function drawDeep(sc, camX, camY, bx, by, VW, VU, t, wind, weather, hour)
     g.globalCompositeOperation = 'destination-in'; g.drawImage(P.mask, Math.round(sx), Math.round(sy0), buf.width, buf.height, 0, 0, buf.width, buf.height);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.5, 0.42 * L); ctx.drawImage(buf, 0, 0); ctx.restore();
   }
+  if (!FULL) return;
   drawMotes(camX, camY, VW, VU, t, 0, L);
   // sun shafts from the upper left, swaying; they slide at mid-water speed
   if (L > 0.3) {
@@ -149,10 +152,11 @@ function drawMotes(camX, camY, VW, VU, t, plane, L) {
 }
 
 // after the veil, before the ripples: near motes
-export function drawMid(camX, camY, VW, VU, t, weather, hour) { drawMotes(camX, camY, VW, VU, t, 1, light(weather, hour)); }
+export function drawMid(camX, camY, VW, VU, t, weather, hour) { if (FULL) drawMotes(camX, camY, VW, VU, t, 1, light(weather, hour)); }
 
 // after the ripples, before the props: sky reflection on the far water + glints
 export function drawSky(sc, camX, camY, VW, VU, t, wind, weather, hour, farFt) {
+  if (!FULL) return;
   const [r, g, b] = SKY[weather] || SKY[0], L = light(weather, hour), dim = 0.35 + 0.65 * Math.min(1, L);
   ctx.save();
   for (let y = 0; y < VU; y += 3) {
@@ -210,12 +214,13 @@ function crownsAt(camX, camY, bx, by, VW, VU, t, wind, C, fn) {
 }
 // the crowns' shade lies on the water below them, further out and softer (sun high, a little to the left)
 export function drawCanopyShade(camX, camY, bx, by, VW, VU, t, wind, trees) {
-  const C = trees && crownArt(); if (!C) return;
+  const C = FULL && trees && crownArt(); if (!C) return;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VU); ctx.clip(); ctx.globalAlpha = 0.45; ctx.filter = 'brightness(0) blur(3px)';
   crownsAt(camX, camY, bx, by, VW, VU, t, wind, C, (img, x, y, w, h) => ctx.drawImage(img, Math.round(x + (x < VW / 2 ? 14 : -14)), Math.round(y + 26), w * 1.05, h * 1.05));
   ctx.restore();
 }
 export function drawNear(sc, camX, camY, bx, by, VW, VU, t, wind, trees) {
+  if (!FULL) return;
   if (trees) {
     const C = crownArt();
     if (C) {

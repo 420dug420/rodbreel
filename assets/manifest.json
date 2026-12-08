@@ -1,6 +1,7 @@
 [
  "_ref/rom_fish_0",
  "_ref/rom_fish_1",
+ "_ref/rom_fish_sheet",
  "_ref/snes/fish",
  "_ref/snes/player-boat",
  "_ref/snes/registration",
@@ -99,6 +100,9 @@
  "boat/top",
  "boat/top_2x",
  "boat/top_run",
+ "fish_rom/large",
+ "fish_rom/medium",
+ "fish_rom/small",
  "fish_uw/largemouth/heavy/cruise-master",
  "fish_uw/largemouth/heavy/turn_left-master",
  "fish_uw/largemouth/heavy/turn_right-master",

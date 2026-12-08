@@ -45,13 +45,15 @@ import { DEPTHFX, drawDeep, drawMid, drawSky, drawNear, drawCanopyShade, bottomO
 import { loadImages } from '../engine.js';
 import { DEPTH2, drawStack, layerShift, fishShadow, lureShadow, ZBED, ZFISH } from '../depthfx2.js';
 import { setShadowHook } from '../uwfish.js';
+import { ROMFISH, drawRomFish } from '../romfish.js';
+import { setPadShadows } from '../scene.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
 // Scene zoom: the water is drawn at Z (0.75 = see a third more of the field). The scene works in a virtual
 // screen VW x VH; the HUD stays at the real screen size. ?zoom=1 / 0.75 / 0.5 to compare.
 const ZQ = typeof location !== 'undefined' ? parseFloat(new URLSearchParams(location.search).get('zoom')) : NaN;
-const Z = ZQ > 0 && ZQ <= 1.5 ? ZQ : 0.75;
+const Z = ZQ > 0 && ZQ <= 1.5 ? ZQ : 1.5;            // ROM scale (a big bass ~1/4 of the screen); ?zoom=0.75 for the old wide view
 const VW = W / Z, VH = H / Z, VU = U / Z, VPANEL = PANEL / Z;
 const MAXFT_OLD = 130;                       // strip / tall scenes: depth in ft (bottom edge → 130)
 // Longcast fields (1920×1536, flat, boat anchor from cast-layout.json): a fixed px-per-ft. ROM timing check in the
@@ -619,6 +621,7 @@ export const fishingScreen = {
     const b = base(), wind = WIND[state.weather] ?? 0.3;
     // upper view (follows the action) and player panel (fixed, scene bottom) — both animated
     ctx.save(); ctx.scale(Z, Z); ctx.imageSmoothingEnabled = Z < 1; ctx.imageSmoothingQuality = 'high';   // scene at zoom Z
+    setPadShadows(DEPTHFX);
     const DFX = DEPTHFX && S.sc.v2, hour = state.localHour ? state.localHour() : 12;
     const OFF = DFX ? bottomOffset(S.camX, S.camY, baseX(), base()) : { x: 0, y: 0 };
     const D2 = DEPTH2 && S.sc.v2, SB = D2 ? layerShift(S.camX, S.camY, baseX(), base(), ZBED) : null, SF = D2 ? layerShift(S.camX, S.camY, baseX(), base(), ZFISH) : null;
@@ -650,6 +653,7 @@ export const fishingScreen = {
         f.water = waterAt(p.x, p.y);
       }
       const fa = (f.kind === 1 ? 1 : 0.85) * shadeMul(p);
+      if (ROMFISH && drawRomFish(f, f.lb, p.x, p.y, ang, f.depth, { speed: Math.hypot(f.vx || 0, f.vd || 0), alpha: fa, bottomFt: S.bottom, t: S.frame })) continue;
       if (uwReady(SPECIES[f.sp].id) && drawUwFish(f, f.lb, p.x, p.y, ang, streakLen(f.lb, persp(f.d)), f.depth, f.water, f.turn, fa)) continue;   // sprite fish
       const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d)), 'deep', f.sp, f.water, girthFor(f.lb));
       ctx.save(); ctx.globalAlpha = FADE[f.kind === 1 ? 1 : 0] * shadeMul(p);
@@ -672,7 +676,7 @@ export const fishingScreen = {
           if (f.poseT % 10 === 0 || !f.water) f.water = waterAt(p.x, p.y);
           const shake = S.mode === 'nibble' || S.mode === 'bite' ? 1 : 0;   // mouthing the lure: a slight shiver
           const jx = shake * (r() - 0.5) * 1.4, jy = shake * (r() - 0.5) * 1.4, ja = shake * (r() - 0.5) * 0.12;
-          if (!(uwReady(SPECIES[S.enc.sp].id) && drawUwFish(f, S.enc.lb, p.x + jx, p.y + jy, ang + ja, streakLen(S.enc.lb, persp(f.d)), f.depth, f.water, f.turn, shadeMul(p)))) {
+          if (!(ROMFISH && drawRomFish(f, S.enc.lb, p.x + jx, p.y + jy, ang, f.depth, { mode: shake ? 'mouth' : 'swim', speed: Math.hypot(f.vx || 0, f.vd || 0), alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame })) && !(uwReady(SPECIES[S.enc.sp].id) && drawUwFish(f, S.enc.lb, p.x + jx, p.y + jy, ang + ja, streakLen(S.enc.lb, persp(f.d)), f.depth, f.water, f.turn, shadeMul(p)))) {
           const st = streak(f.pose, f.side, ang, streakLen(S.enc.lb, persp(f.d)), 'deep', S.enc.sp, f.water, girthFor(S.enc.lb));
           ctx.save(); ctx.globalAlpha = fadeStep(f) * shadeMul(p);
           ctx.drawImage(st.c, Math.round(p.x - st.hx), Math.round(p.y - st.hy)); ctx.restore(); }
@@ -697,7 +701,11 @@ export const fishingScreen = {
             F.side = r() < 0.5 ? -1 : 1; F.water = waterAt(p.x, p.y);
           }
           F.poseT--;
-          if (uwReady(SPECIES[F.sp].id)) {                               // sprite fish: turn smoothly toward the thrash heading, kick faster
+          if (ROMFISH && (() => { const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
+            const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want))); F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA));
+            const thrash = !F.run && (S.frame + (F.seed | 0)) % 48 < 14;                      // between runs: a burst of curls now and then
+            return drawRomFish(F, F.lb, p.x, p.y, F.angS, 3, { mode: thrash ? 'thrash' : 'swim', speed: F.run ? 0.2 : 0.06, alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame }); })()) { /* ROM fish */ }
+          else if (uwReady(SPECIES[F.sp].id)) {                               // sprite fish: turn smoothly toward the thrash heading, kick faster
             // as in the original: a steady heading with a little wobble — away (and to the side) on a run,
             // otherwise nose toward the boat, being led in
             const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;

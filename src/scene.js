@@ -144,6 +144,9 @@ export function drawRows(sc, srcX, srcY, dstY, h, t, wind = 0.3, vw = W, layer =
   drawObjects(sc, srcX, srcY, dstY, h, t, wind, vw, layer);
 }
 
+let PAD_SH = false;
+export function setPadShadows(on) { PAD_SH = on; }
+function silOf(o) { if (o.sil) return o.sil; const c = document.createElement('canvas'); c.width = o.img.width; c.height = o.img.height; const g = c.getContext('2d'); g.drawImage(o.img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000a06'; g.fillRect(0, 0, c.width, c.height); return (o.sil = c); }
 export function drawObjects(sc, srcX, srcY, dstY, h, t, wind = 0.3, vw = W, layer = 'all') {
   const W_ = vw; srcX = Math.round(srcX); srcY = Math.round(srcY);
   if (sc.v2 && layer !== 'under') {
@@ -162,6 +165,7 @@ export function drawObjects(sc, srcX, srcY, dstY, h, t, wind = 0.3, vw = W, laye
     ctx.save(); ctx.beginPath(); ctx.rect(0, dstY, W_, h); ctx.clip();
     if (o.type === 'float') {
       const bx = Math.sin(t * 0.017 + o.phase) * 1.2, by = Math.sin(t * 0.031 + o.phase) * 0.9 + o.kick;
+      if (PAD_SH) { ctx.save(); ctx.globalAlpha = 0.35; ctx.drawImage(silOf(o), Math.round(ox + bx + 3), Math.round(oy + by + 4)); ctx.restore(); }   // pad shade on the water
       ctx.translate(ox + o.img.width / 2 + bx, oy + o.img.height / 2 + by); ctx.rotate(Math.sin(t * 0.023 + o.phase) * 0.015 + o.kick * 0.02);
       ctx.drawImage(o.img, -o.img.width / 2, -o.img.height / 2);
     } else if (o.type === 'sway') {
