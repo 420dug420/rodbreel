@@ -98,7 +98,7 @@ export function drawRomFish(f, lb, x, y, angle, depthFt, opts = {}) {
   const list = frameList(block, pk.r, kind);
   const a = f.rom || (f.rom = { ph: Math.random() * 40 });
   const sp = opts.speed || 0;
-  a.ph += kind === 'swim' ? (sp < 0.03 ? 0.08 : sp < 0.08 ? 0.15 : 0.25) : kind === 'mouth' ? 0.12 : 0.18;   // tail beats faster with speed
+  a.ph += kind === 'swim' ? (sp < 0.03 ? 0.035 : sp < 0.08 ? 0.06 : 0.1) : kind === 'mouth' ? 0.08 : 0.12;   // tail beats faster with speed (≈2–6 frames/s: slow, lazy swimming)
   const fi = Math.floor(a.ph) % list.length;
   const a8 = Math.round((((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8 * Math.PI / 4;
   const c = cell(block, pk.r, fi, kind, pk.fx, pk.fy, Math.round(scale * 20) / 20, dft, a8);
