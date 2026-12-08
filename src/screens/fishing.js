@@ -498,7 +498,8 @@ export const fishingScreen = {
     const fighting = S.mode === 'fight' && S.F;
     loop('reel_load', fighting && input.down.A ? 1 : 0, fighting && S.F.run ? 0.8 : 1);
     const mouthing = S.mode === 'nibble' || S.mode === 'bite';         // a fish on the lure takes a little line
-    loop('drag', fighting && S.F.run ? 0.9 : mouthing ? 0.35 : 0, fighting ? 0.85 + 0.3 * Math.min(1, S.F.tired) : mouthing ? 0.7 : 1);
+    const taking = S.mode === 'bite' || (fighting && S.frame - S.hookFrame < 50);   // it takes it and runs with it: line peels off
+    loop('drag', fighting && S.F.run ? 1 : taking ? 1 : mouthing ? 0.35 : 0, fighting && S.F.run ? 0.85 + 0.3 * Math.min(1, S.F.tired) : taking ? 1 : mouthing ? 0.7 : 1);
     S.fx.step(); stepObjects(S.sc);
     if (S.frame % 14 === 0) {                               // glints on open water in view
       const px = S.camX + r() * VW, py = S.camY + r() * VU;
@@ -705,7 +706,10 @@ export const fishingScreen = {
           if (ROMFISH && (() => { const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
             const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want))); F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA));
             const thrash = !F.run && (S.frame + (F.seed | 0)) % 48 < 14;                      // between runs: a burst of curls now and then
-            return drawRomFish(F, F.lb, p.x, p.y, F.angS, 3, { mode: thrash ? 'thrash' : 'swim', speed: F.run ? 0.2 : 0.06, alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame }); })()) { /* ROM fish */ }
+            const ok = drawRomFish(F, F.lb, p.x, p.y, F.angS, 3, { mode: thrash ? 'thrash' : 'swim', speed: F.run ? 0.2 : 0.06, alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame });
+            const id = LURES[state.lureIdx].id;                                   // the lure stays in its mouth
+            if (ok && LURE_ART[id]) drawLure(id, p.x + Math.sin(F.angS) * 2, p.y - Math.cos(F.angS) * 2, rowFor(Math.sin(F.angS), -Math.cos(F.angS)), true, { centred: true, depthFt: 3, water: F.water, scale: 1.75 });
+            return ok; })()) { /* ROM fish */ }
           else if (uwReady(SPECIES[F.sp].id)) {                               // sprite fish: turn smoothly toward the thrash heading, kick faster
             // as in the original: a steady heading with a little wobble — away (and to the side) on a run,
             // otherwise nose toward the boat, being led in
@@ -740,7 +744,7 @@ export const fishingScreen = {
       if (Math.hypot(gnd.x - L.sx, gnd.y - L.sy) > 1.5) { L.row = rowFor(gnd.x - L.sx, gnd.y - L.sy); L.movedAt = S.frame; L.sx = gnd.x; L.sy = gnd.y; }
       if (S.mode !== 'casting' && (S.frame % 10 === 0 || !L.water)) L.water = waterAt(end.x, end.y);
       const moving = S.frame - (L.movedAt || -99) < 20, id = LURES[state.lureIdx].id;
-      if (end.vis && LURE_ART[id] && drawLure(id, end.x, end.y, L.row || 0, moving || S.mode === 'casting', { depthFt: L.depth || 0, water: L.water, scale: big, air: S.mode === 'casting', bed: S.sc.depthAt ? S.sc.depthAt(end.x + S.camX, end.y + S.camY) : 1 })) { /* drawn */ }
+      if (end.vis && LURE_ART[id] && drawLure(id, end.x, end.y, L.row || 0, moving || S.mode === 'casting', { centred: true, depthFt: L.depth || 0, water: L.water, scale: big, air: S.mode === 'casting', bed: S.sc.depthAt ? S.sc.depthAt(end.x + S.camX, end.y + S.camY) : 1 })) { /* drawn */ }
       else if (end.vis) { ctx.save(); ctx.translate(Math.round(end.x), Math.round(end.y)); ctx.scale(big, big);
         if (crank) { ctx.rotate(Math.atan2(L.x, L.d)); ctx.drawImage(crank, -4, -8); }
         else art(`lures/${LURES[state.lureIdx].id}_s`, -4, -4, (x, y) => { ctx.fillStyle = state.color ? '#c0a060' : '#ff4040'; ctx.fillRect(x + 2, y + 2, 4, 4); });

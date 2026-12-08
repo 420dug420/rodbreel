@@ -34,10 +34,11 @@ function cell(img, row, col, mix, water, shadow) {
 }
 
 // returns false when this lure has no water art (caller draws its fallback)
-export function drawLure(lureId, x, y, row, moving, { depthFt = 0, water = null, scale = 1, air = false, bed = 1 } = {}) {
+export function drawLure(lureId, x, y, row, moving, { depthFt = 0, water = null, scale = 1, air = false, bed = 1, centred = false } = {}) {
   const name = LURE_ART[lureId], img = name && getImage(`lurewater/${name}`); if (!img) return false;
   const col = moving ? Math.floor(performance.now() / MS[name]) % 4 : 0;
   const [mix, off, op] = PRESET[presetFor(depthFt)];
+  if (centred) { const [cx, cy] = lureCentre(lureId, row); x -= cx * scale; y -= cy * scale; }   // the lure's body (not its cell) sits on (x, y)
   const sx = Math.round(x - 24 * scale), sy = Math.round(y - 24 * scale), s = 48 * scale;
   if (!air && water) {                                       // shadow on the bed (separate draw, darker local water)
     const m = getImage(`lurewater/shadow_${name}`);

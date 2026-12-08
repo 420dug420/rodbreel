@@ -36,7 +36,7 @@ function frameList(block, r, kind) {
 // ---- one processed cell: flip, scale, shade, depth colour, soft edge ----
 const cache = new Map();
 const K = [0.11, 0.045, 0.07], MURK = [18, 58, 40];
-function cell(block, r, fi, kind, fx, fy, scale, dft) {
+function cell(block, r, fi, kind, fx, fy, scale, dft, a8) {
   const key = `${block}|${r}|${kind}|${fi}|${fx}${fy}|${scale}|${dft}`; let c = cache.get(key); if (c) return c;
   const f = frameList(block, r, kind)[fi], src = getImage('fish_rom/' + block);
   const w = Math.max(1, Math.round(f.w * scale)), h = Math.max(1, Math.round(f.h * scale)), P = 3;
@@ -63,6 +63,8 @@ function cell(block, r, fi, kind, fx, fy, scale, dft) {
     const nx = -gx / n, ny = -gy / n, nz = 1 / n, d = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
     sh[i] = 0.55 + 0.75 * d; sp[i] = Math.pow(Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]), 18); sum += sh[i]; cnt++;
   }
+  let head = 0; const hx = Math.sin(a8), hy = -Math.cos(a8);                    // mouth: the far end of the body along the heading
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (D[y * W + x]) head = Math.max(head, (x + 0.5 - W / 2) * hx + (y + 0.5 - H / 2) * hy);
   const norm = cnt ? 0.95 / (sum / cnt) : 1, m = 1 - Math.exp(-0.09 * dft), T = K.map(k => Math.exp(-k * dft));
   for (let i = 0; i < W * H; i++) {
     const o = i * 4; if (!D[i]) { p[o + 3] = 0; continue; }
@@ -73,6 +75,7 @@ function cell(block, r, fi, kind, fx, fy, scale, dft) {
   g.putImageData(id, 0, 0);
   const blur = dft > 4 ? Math.min(0.9, (dft - 4) * 0.08) : 0;
   if (CAN_BLUR && blur > 0.1) { const b = cv(W, H), bg = b.getContext('2d'); bg.filter = `blur(${blur.toFixed(2)}px)`; bg.drawImage(c, 0, 0); c = b; }
+  c.head = Math.max(0, head - 1);
   if (cache.size > 700) cache.clear();
   cache.set(key, c); return c;
 }
@@ -97,7 +100,10 @@ export function drawRomFish(f, lb, x, y, angle, depthFt, opts = {}) {
   const sp = opts.speed || 0;
   a.ph += kind === 'swim' ? (sp < 0.03 ? 0.08 : sp < 0.08 ? 0.15 : 0.25) : kind === 'mouth' ? 0.12 : 0.18;   // tail beats faster with speed
   const fi = Math.floor(a.ph) % list.length;
-  const c = cell(block, pk.r, fi, kind, pk.fx, pk.fy, Math.round(scale * 20) / 20, dft);
+  const a8 = Math.round((((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8 * Math.PI / 4;
+  const c = cell(block, pk.r, fi, kind, pk.fx, pk.fy, Math.round(scale * 20) / 20, dft, a8);
+  // (x, y) is the mouth (the fish's position in the game): the body sits behind it
+  const mx = x, my = y; x = mx - Math.sin(a8) * c.head; y = my + Math.cos(a8) * c.head;
   const alpha = opts.alpha ?? 1, bottom = Math.max(dft + 1, opts.bottomFt || 14), hgt = bottom - dft;
   // shadow on the bottom: further out and softer the higher the fish
   const s = shadowOf(c, hgt);
@@ -113,7 +119,7 @@ export function drawRomFish(f, lb, x, y, angle, depthFt, opts = {}) {
   ctx.restore();
   // V wake for fish in the top 2 ft that are moving
   if (dft <= 2 && sp > 0.02) {
-    const len = Math.max(c.width, c.height) / 2 - 3, hx = x + Math.sin(angle) * len, hy = y - Math.cos(angle) * len;
+    const hx = mx, hy = my;
     const bx = -Math.sin(angle), by = Math.cos(angle), px = -by, py = bx;
     ctx.save(); ctx.fillStyle = '#e1f8ee';
     for (let j = 0; j < 6; j++) {
