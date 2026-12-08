@@ -40,6 +40,8 @@ function frameOf(f, turn, now) {
 }
 
 const cache = new Map(), shadows = new WeakMap();
+let shadowHook = null;
+export function setShadowHook(fn) { shadowHook = fn; }
 function shadowOf(c) {
   let s = shadows.get(c); if (s) return s;
   s = document.createElement('canvas'); s.width = c.width; s.height = c.height;
@@ -93,7 +95,8 @@ export function drawUwFish(f, lb, x, y, angle, len, depthFt, water, turn = 0, al
   // soft shadow on the bottom, offset more the higher the fish swims above it; fainter for deep fish
   const sh = shadowOf(c), off = Math.round(3 + (1 - dk) * 8);
   const paint = () => {
-    ctx.save(); ctx.globalAlpha = op * 0.35 * (1 - dk * 0.5); ctx.drawImage(sh, Math.round(x - sh.width / 2 + off * 0.6), Math.round(y - sh.height / 2 + off)); ctx.restore();
+    if (shadowHook) shadowHook(c, x, y, depthFt, op);                 // depth stack: dithered shadow on the lakebed
+    else { ctx.save(); ctx.globalAlpha = op * 0.35 * (1 - dk * 0.5); ctx.drawImage(sh, Math.round(x - sh.width / 2 + off * 0.6), Math.round(y - sh.height / 2 + off)); ctx.restore(); }
     ctx.save(); ctx.globalAlpha = op; ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); ctx.restore();
   };
   if (topQ && sk > 0) topQ.push(paint); else paint();

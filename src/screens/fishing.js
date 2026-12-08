@@ -43,6 +43,8 @@ const ROMSHADOW = typeof location !== 'undefined' && new URLSearchParams(locatio
 import { getImage as _img } from '../engine.js';   // crankbait sprite
 import { DEPTHFX, drawDeep, drawMid, drawSky, drawNear, drawCanopyShade, bottomOffset, sinkShift, CANOPY_ASSETS } from '../depthfx.js';
 import { loadImages } from '../engine.js';
+import { DEPTH2, drawStack, layerShift, fishShadow, lureShadow, ZBED, ZFISH } from '../depthfx2.js';
+import { setShadowHook } from '../uwfish.js';
 
 const W = CONFIG.W, H = CONFIG.H;
 const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
@@ -619,10 +621,21 @@ export const fishingScreen = {
     ctx.save(); ctx.scale(Z, Z); ctx.imageSmoothingEnabled = Z < 1; ctx.imageSmoothingQuality = 'high';   // scene at zoom Z
     const DFX = DEPTHFX && S.sc.v2, hour = state.localHour ? state.localHour() : 12;
     const OFF = DFX ? bottomOffset(S.camX, S.camY, baseX(), base()) : { x: 0, y: 0 };
-    const sink = (p, dep) => { if (!DFX || !split() || p.y >= VU) return p; const s2 = sinkShift(OFF, dep); return { ...p, x: p.x + s2.x, y: p.y + s2.y }; };
-    if (DFX) drawDeep(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, state.weather, hour);
+    const D2 = DEPTH2 && S.sc.v2, SB = D2 ? layerShift(S.camX, S.camY, baseX(), base(), ZBED) : null, SF = D2 ? layerShift(S.camX, S.camY, baseX(), base(), ZFISH) : null;
+    const BVF = D2 ? { x: SB.x - SF.x, y: SB.y - SF.y } : null;                                  // bed vs fish plane
+    const sink = (p, dep) => {
+      if (D2) return p.y >= VU ? p : { ...p, x: p.x + SF.x, y: p.y + SF.y };             // Z 0.6 plane
+      if (!DFX || !split() || p.y >= VU) return p; const s2 = sinkShift(OFF, dep); return { ...p, x: p.x + s2.x, y: p.y + s2.y }; };
+    setShadowHook(D2 ? (c, x, y, dep) => fishShadow(c, x, y, dep, S.bottom || 12, BVF) : null);
+    if (D2) drawStack(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame);
+    if (D2 && S.lure && S.mode !== 'casting' && !(S.mode === 'fight' && S.F)) {                  // lure shadow on the bed, under everything
+      const L = S.lure, sunkL = (L.depth || 0) >= 0.5, e = toScreen(L.x, L.d);
+      if (e.vis && e.y < VU) lureShadow(e.x + (sunkL ? SF.x : 0), e.y + (sunkL ? SF.y : 0), L.depth || 0, S.bottom || 12, sunkL ? BVF : SB);
+    }
+    else if (DFX) drawDeep(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, state.weather, hour);
     else drawRows(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'under');      // water + bottom shadows; pads come after the fish
-    drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
+    if (D2) { drawStack(S.sc, baseX(), b + VU, baseX(), b + VU, VW, VPANEL, S.frame, VU); drawObjects(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW, 'over'); }
+    else drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
     beginUw();                                                                // fish near the surface wait for the water layer
@@ -706,7 +719,8 @@ export const fishingScreen = {
     const lureNow = !(S.mode === 'fight' && S.F) && S.lure, sunk = lureNow && S.mode !== 'casting' && (S.lure.depth || 0) >= 0.5;
     const drawLureNow = () => {
       const L = S.lure, lift = S.mode === 'casting' ? Math.sin(L.t * Math.PI) * (18 + L.td * 0.5) : 0;
-      const end = sink(toScreen(L.x, L.d, lift), S.mode === 'casting' ? 0 : L.depth || 0);
+      const sunkL = S.mode !== 'casting' && (L.depth || 0) >= 0.5;
+      const end = D2 ? (sunkL ? sink(toScreen(L.x, L.d, lift), 0) : toScreen(L.x, L.d, lift)) : sink(toScreen(L.x, L.d, lift), S.mode === 'casting' ? 0 : L.depth || 0);
       const crank = LURES[state.lureIdx].id === 'crank' && _img('fx/crankbait');
       // F: mid-flight the lure is nearer the camera → drawn bigger (up to 2.5× at the top of the arc), whole-pixel steps
       const big = 1.75 * (S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1);   // drawn large enough to read, like the original

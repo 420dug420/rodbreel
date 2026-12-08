@@ -58,12 +58,13 @@ async function loadV2(key) {
   const r = await fetch(`assets/scenes/${key}/scene.json`, { cache: 'no-store' }); if (!r.ok) return null;
   const def = await r.json(); if (def.format !== 2) return null;
   const P = n => `scenes/${key}/${n}`;
-  await loadImages([P('under'), P('water'), P('ripples'), P('fixed'), P('shade'), P('depth'), P('surface'), P('habitat'), ...new Set(def.objects.map(o => o.asset))]);
+  const split = typeof location !== 'undefined' && new URLSearchParams(location.search).get('depth') === '2' && listed(P('bed'));   // depth stack: bed + structure apart
+  await loadImages([P('under'), P('water'), P('ripples'), P('fixed'), P('shade'), P('depth'), P('surface'), P('habitat'), ...(split ? [P('bed'), P('struct')] : []), ...new Set(def.objects.map(o => o.asset))]);
   const under = getImage(P('under')); if (!under) return null;
   const water = getImage(P('water')), shade = getImage(P('shade')), depth = getImage(P('depth'));
   const wpx = water && pxData(water, 3), spx = shade && pxData(shade), dpx = depth && pxData(depth), w = under.width, h = under.height;
   const at = (d, x, y, ch, n = 1) => { x |= 0; y |= 0; return x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * n + ch]; };
-  return { v2: true, layered: true, w, h, img: under, anchor: def.anchor || null, targets: def.targets || null, under, ripples: getImage(P('ripples')), fixed: getImage(P('fixed')),
+  return { v2: true, layered: true, w, h, img: under, bed: split ? getImage(P('bed')) : null, struct: split ? getImage(P('struct')) : null, anchor: def.anchor || null, targets: def.targets || null, under, ripples: getImage(P('ripples')), fixed: getImage(P('fixed')),
     objects: def.objects.map((o, n) => ({ ...o, file: o.asset, img: getImage(o.asset), phase: n * 1.7, kick: 0, kv: 0 })).filter(o => o.img),
     surface: indexMask(getImage(P('surface'))), habitat: indexMask(getImage(P('habitat'))), fg: null,
     waterAt: wpx ? (x, y) => [0, 1, 2].map(c => at(wpx, x, y, c, 3)) : null,
