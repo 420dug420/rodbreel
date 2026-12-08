@@ -99,7 +99,9 @@ function toScreen(x, d, lift = 0) {
   return { x: ux, y: uy, vis: uy < VU && ux > -8 && ux < VW + 8 };
 }
 // full power throws the lure ~12 px past the top edge of the field (always onto the bank)
-const maxCast = () => LC() ? (S.sc.anchor[1] + 12) / PXFT : (Sh() - 34 + 12) * MAXFT_OLD / (Sh() - 70);
+// longcast fields: the farthest cast lands half a view below the top of the art, so the camera (which can't scroll
+// past the top) still keeps the lure in the middle of the view instead of under the HUD
+const maxCast = () => LC() ? (S.sc.anchor[1] - VU * 0.5) / PXFT : (Sh() - 34 + 12) * MAXFT_OLD / (Sh() - 70);
 function fieldToFt(px, py) {
   if (LC()) return { x: (px - S.sc.anchor[0]) / PXFT, d: (S.sc.anchor[1] - py) / PXFT };
   const d = (Sh() - 34 - py) * MAXFT_OLD / (Sh() - 70); return { x: (px - Fw() / 2) / k(d), d };
@@ -277,6 +279,29 @@ function wander(f) {
   swim(f, H8(f.h8), sp);
   f.depth += (f.depth0 - f.depth) * 0.01;
 }
+// how each lure moves while you hold reel: a cycle of cyc frames, the first `on` frames at hi × the base speed (a pop,
+// hop, dart or burst), the rest at lo ×. side: sideways swing (ft) with period sideT (walk-the-dog, wobble). tap: how
+// far one tap moves it. pop: splash / puff at each cycle start. hop: ft/s it lifts during the burst.
+const PROFILE = {
+  _:           { cyc: 1,  on: 1,  hi: 1,    lo: 1,    tap: 1 },
+  spinner:     { cyc: 1,  on: 1,  hi: 1.15, lo: 1.15, tap: 1 },                                          // steady, a touch quick
+  popper:      { cyc: 42, on: 7,  hi: 3.2,  lo: 0.12, tap: 1.2, pop: 1 },                               // pop … rest … pop
+  rattle:      { cyc: 1,  on: 1,  hi: 1,    lo: 1,    tap: 1, side: 0.08, sideT: 6 },                   // steady, shaking
+  stick:       { cyc: 1,  on: 1,  hi: 0.7,  lo: 0.7,  tap: 0.8, side: 0.7, sideT: 34 },                 // walk the dog
+  minnow:      { cyc: 52, on: 9,  hi: 2.1,  lo: 0.75, tap: 1, side: 0.12, sideT: 26 },                  // swims, darts now and then
+  crank:       { cyc: 1,  on: 1,  hi: 1,    lo: 1,    tap: 1, side: 0.15, sideT: 8 },                   // steady, tight wobble
+  vibe:        { cyc: 1,  on: 1,  hi: 1.3,  lo: 1.3,  tap: 1, side: 0.06, sideT: 5 },                   // fast, buzzing
+  inline:      { cyc: 1,  on: 1,  hi: 1.2,  lo: 1.2,  tap: 1 },
+  jig:         { cyc: 54, on: 9,  hi: 2.4,  lo: 0.08, tap: 0.8, pop: 1, hop: 3 },                       // hop … settle … hop
+  worm:        { cyc: 70, on: 14, hi: 1.1,  lo: 0.25, tap: 0.6, pop: 1, hop: 1 },                       // slow drag and lift
+  grub:        { cyc: 1,  on: 1,  hi: 0.7,  lo: 0.7,  tap: 0.8, side: 0.1, sideT: 20 },                 // slow, tail swimming
+  frog:        { cyc: 36, on: 10, hi: 1.9,  lo: 0.3,  tap: 1, pop: 1, side: 0.25, sideT: 36 },          // hop, hop across the top
+  spinnerbait: { cyc: 1,  on: 1,  hi: 1,    lo: 1,    tap: 1 },
+  buzz:        { cyc: 1,  on: 1,  hi: 1.35, lo: 1.35, tap: 1.1 },                                        // fast, churning
+  craw:        { cyc: 62, on: 10, hi: 1.6,  lo: 0.2,  tap: 0.6, pop: 1, hop: 1.5, side: 0.2, sideT: 62 },// scoot … crawl
+  tube:        { cyc: 80, on: 12, hi: 1.3,  lo: 0.4,  tap: 0.7, pop: 1, hop: 1.5 },
+};
+const meanSpeed = P => (P.on * P.hi + (P.cyc - P.on) * P.lo) / P.cyc * 0.075;
 // retrieve speed each lure class wants (smoothed ft/frame; held reel ≈ 0.075, each tap adds a burst)
 const RETRIEVE = { top: [0.02, 0.09], dive: [0.05, 0.14], hold: [0.04, 0.12], rise: [0.06, 0.16], jig: [0.004, 0.05] };
 function leave(f, from) {                            // ROM kind 5: back off from the lure, then home again
@@ -324,7 +349,8 @@ function updatePop() {
       else if (!f.commit) {
         // follow, then decide: it trails a few ft behind the lure; a retrieve at the lure's own pace builds its interest,
         // too fast or dead still wears it down. Full interest: it closes in (then the ROM bite check at the mouth).
-        const [lo, hi] = RETRIEVE[LURES[state.lureIdx].depthClass] || [0.03, 0.12], v = S.lureEma ?? 0;
+        const lid = LURES[state.lureIdx], m0 = meanSpeed(PROFILE[lid.id] || PROFILE._), slowOk = lid.depthClass === 'jig' || /worm|craw|tube/.test(lid.id);
+        const lo = slowOk ? 0.004 : m0 * 0.5, hi = m0 * 1.8, v = S.lureEma ?? 0;   // its own rhythm is right; overreeling (taps) or stopping is not (bottom baits may sit)
         if (f.int == null) f.int = 30;
         f.int += v > hi ? -1.4 : v < lo ? -0.6 : 1;
         if (f.int <= 0) { f.spook = 180; leave(f); f.int = null; continue; }   // lost interest: turns away
@@ -598,11 +624,15 @@ export const fishingScreen = {
       updateRhythm();
       if (S.fast) { step = 0.9; S.idle = 0; if (S.frame % 6 === 0) play('reel'); }
       else {
-        if (input.pressed.A || input.pointer?.tap) { pulse(); step += 0.7; S.idle = 0; play('reel'); }
+        const P = PROFILE[lure.id] || PROFILE._, ph = (S.reelT = (input.down.A ? (S.reelT || 0) + 1 : S.reelT || 0)) % P.cyc, burst = ph < P.on;
+        if (input.pressed.A || input.pointer?.tap) { pulse(); step += 0.7 * P.tap; S.idle = 0; play('reel'); }
         else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
         if (input.down.A) {
-          step += 0.075;
+          step += 0.075 * (burst ? P.hi : P.lo);                     // each lure moves to its own rhythm while reeled
           if (S.rodX && !L.onLand) L.vx = S.rodX;                  // A/D: bends the pull a little (below), no sideways slide
+          if (!L.onLand && P.side) { const was = L.side || 0; L.side = Math.sin(S.reelT * Math.PI * 2 / P.sideT) * P.side; L.x += L.side - was; }   // walk / wobble / dart
+          if (ph === 0 && P.pop) { ripple(L.x, L.d, 1); pulse(); }  // a pop / hop starts: splash or puff
+          if (P.hop && burst && L.depth > 0.5) L.depth = Math.max(0, L.depth - P.hop / 60);   // hops lift it off the bottom
         }
       }
       if (!input.down.A && !S.fast) S.idle++;
