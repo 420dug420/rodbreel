@@ -53,6 +53,7 @@ for s in json.loads(si.read_text())['scenes']:
         cl = folder / 'cast-layout.json'                 # longcast fields: flat world, boat anchor + sample targets
         if cl.exists():
             L = json.loads(cl.read_text()); meta['anchor'] = L['boat_anchor_px']; meta['targets'] = L.get('cast_targets_px', {})
+            if s['spot_id'] == 'marina': meta['anchor'] = [960, 720]   # boat ~37 ft from the slip dock (top edge), not 94 ft: the marina is in view
         (out / 'scene.json').write_text(json.dumps(meta))
         continue
     base = Image.open(folder / '00-water.png').convert('RGBA')

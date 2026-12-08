@@ -125,4 +125,5 @@ Image.open(T / 'depth-map.png').convert('L').save(OUT / 'depth.png', optimize=Tr
 index_grey(surface).save(OUT / 'surface.png'); index_grey(habitat).save(OUT / 'habitat.png')
 cl = T / 'cast-layout.json'; meta = {'format': 2, 'source': f'generated:{KIND}', 'size': [W, H], 'objects': objs}
 if cl.exists(): L = json.loads(cl.read_text()); meta['anchor'] = L['boat_anchor_px']; meta['targets'] = L.get('cast_targets_px', {})
+if KIND == 'dam': meta['anchor'] = [960, 720]                    # boat ~37 ft from the wall
 (OUT / 'scene.json').write_text(json.dumps(meta)); print(KEY, len(objs), 'objects')

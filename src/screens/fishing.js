@@ -566,13 +566,19 @@ export const fishingScreen = {
         else if (input.down.A && (S.frame - S.lastPulse) >= 20) pulse();
         if (input.down.A) {
           step += 0.075;
-          if (S.rodX && !L.onLand) { L.x = Math.max(-halfWidth(L.d), Math.min(halfWidth(L.d), L.x + S.rodX * 0.32)); L.vx = S.rodX; }   // A/D drag it sideways
+          if (S.rodX && !L.onLand) L.vx = S.rodX;                  // A/D: bends the pull a little (below), no sideways slide
         }
       }
       if (!input.down.A && !S.fast) S.idle++;
       if (!L.onLand) L.depth = depthStep(lure, L.depth, input.down.A || S.fast, input.down.up);
       if (L.onLand) { L.depth = 0; step *= 0.35; }                // dragged slowly over the bank
-      if (step) { const m = Math.hypot(L.x, L.d) || 1; L.x -= L.x / m * step; L.d -= L.d / m * step; }
+      if (step) {
+        const m = Math.hypot(L.x, L.d) || 1, ux = -L.x / m, ud = -L.d / m;
+        const b = !S.fast && input.down.A && S.rodX && !L.onLand ? S.rodX * 0.35 : 0;   // A/D: the pull turns ~20° to that side
+        const cb = Math.cos(b), sb = Math.sin(b);
+        L.x += (ux * cb - ud * sb) * step; L.d += (ud * cb + ux * sb) * step;
+        L.x = Math.max(-halfWidth(L.d), Math.min(halfWidth(L.d), L.x));
+      }
       S.lureSpd = step;
       if (L.onLand && [0, 3, 4, 7].includes(surfAt(L.x, L.d))) { enterWater(); }
       if (L.d <= 4 || input.pressed.B) reset();
