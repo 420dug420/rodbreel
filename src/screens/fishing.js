@@ -645,10 +645,13 @@ export const fishingScreen = {
     else drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
+    // fish: drawn while any part of the body can be in view (not only the mouth), clipped to the upper view
+    const near = p => p.vis || (split() && p.x > -90 && p.x < VW + 90 && p.y > -90 && p.y < VU + 90);
+    ctx.save(); if (split()) { ctx.beginPath(); ctx.rect(0, 0, VW, VU); ctx.clip(); }
     beginUw();                                                                // fish near the surface wait for the water layer
     const f = S.fish;
     for (const f of S.pop || []) {
-      const p = sink(toScreen(f.x, f.d), f.depth); if (!p.vis) continue;
+      const p = sink(toScreen(f.x, f.d), f.depth); if (!near(p)) continue;
       const ang = headingOf(f);
       const turn = f.prevAng == null ? 0 : Math.atan2(Math.sin(ang - f.prevAng), Math.cos(ang - f.prevAng)); f.prevAng = ang; f.turn = (f.turn || 0) * 0.85 + turn;
       if (!(--f.poseT > 0)) {
@@ -666,7 +669,7 @@ export const fishingScreen = {
     // fish: pale see-through streak in 4 snapped poses (look taken from the original, our drawing)
     if (f && S.enc) {
       const p = sink(toScreen(f.x, f.d), f.depth);
-      if (p.vis) {
+      if (near(p)) {
         const ang = headingOf(f);                                                  // head-up = 0, clockwise; held when nearly still
         if (ROMSHADOW) { const sil = silhouette(S.enc.sp, S.enc.lb, ang, persp(f.d)); ctx.drawImage(sil, Math.round(p.x - sil.width / 2), Math.round(p.y - sil.height / 2)); }
         else {
@@ -691,7 +694,7 @@ export const fishingScreen = {
     let end = null;
     if (S.mode === 'fight' && S.F) {
       const F = S.F, p = sink(toScreen(F.x, F.d), F.surf ? 0 : 3), s = persp(F.d);
-      if (p.vis) {
+      if (near(p)) {
         if (F.surf) { /* at the surface: drawn above the pads, after the scene objects */ }
         else if (ROMSHADOW) {
           const sil = silhouette(F.sp, F.lb, F.run ? Math.atan2(F.dir * k(F.d), 1) : Math.atan2(-F.x, -F.d), s);
@@ -730,6 +733,7 @@ export const fishingScreen = {
         else { ctx.fillStyle = '#a8f0f0'; for (let i = 0; i < 5; i++) if (r() < 0.6) ctx.fillRect(Math.round(p.x + (r() - 0.5) * 7), Math.round(p.y + (r() - 0.5) * 6), 1, 1); }
       }
     }
+    ctx.restore();                                                            // end of the fish clip
     // pads, flowers, stumps (+ ripple plane on deepwater scenes) go over fish shadows. A sunk lure is drawn
     // before them (it can pass under pads); a lure on top or in the air after.
     const lureNow = !(S.mode === 'fight' && S.F) && S.lure, sunk = lureNow && S.mode !== 'casting' && (S.lure.depth || 0) >= 0.5;
