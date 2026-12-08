@@ -34,8 +34,9 @@ import { silhouette, streak, streakLen, girthFor, POSE, tintedFx } from '../shad
 // B: fish under a shade layer (dock / stump shadows: static objects named */shadow) draw darker and fainter
 function shadeMul(p) {
   if (!S.sc) return 1;
-  const x = p.x + S.camX, y = p.y + S.camY, deep = S.sc.depthAt ? 0.55 + 0.45 * S.sc.depthAt(x, y) : 1;   // deep water hides fish more
-  return (1 - 0.65 * shadeAt(S.sc, x, y)) * deep;
+  const x = p.x + S.camX, y = p.y + S.camY, rom = ROMFISH;          // ROM fish: depth is in their colour already, so they stay mostly solid
+  const deep = S.sc.depthAt ? (rom ? 0.85 + 0.15 * S.sc.depthAt(x, y) : 0.55 + 0.45 * S.sc.depthAt(x, y)) : 1;   // deep water hides fish more
+  return (1 - (rom ? 0.4 : 0.65) * shadeAt(S.sc, x, y)) * deep;
 }
 // water colour under a screen point (sampled from what is already drawn this frame)
 function waterAt(x, y) { if (S && S.sc && S.sc.waterAt) return S.sc.waterAt(x + S.camX, y + S.camY); try { const d = ctx.getImageData(Math.max(0, Math.round(x) - 1), Math.max(0, Math.round(y) - 1), 3, 3).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) m[j] += d[i + j] / 9; return m.map(Math.round); } catch { return [32, 56, 32]; } }
@@ -83,6 +84,7 @@ const tall = () => Sh() > 600;
 const k = d => LC() ? PXFT : tall() ? 2.2 * (1 - 0.45 * Math.min(1, d / MAXFT_OLD)) : 3.4;   // px per ft (lateral); wide fields spread casts across ±400 px
 const sceneY = d => LC() ? S.sc.anchor[1] - d * PXFT : Sh() - 34 - d * (Sh() - 70) / MAXFT_OLD;
 const sceneX = (x, d) => (LC() ? S.sc.anchor[0] : Fw() / 2) + x * k(d);
+const ky = () => LC() ? PXFT : (Sh() - 70) / MAXFT_OLD;          // screen px per ft of distance (headings need both axes in px)
 const halfWidth = d => (Fw() / 2 - 10) / k(d);
 // base view: rod tip (ft 0) sits 34 px above the screen bottom, centred on the boat
 const baseX = () => (LC() ? S.sc.anchor[0] : Fw() / 2) - VW / 2, base = () => (LC() ? S.sc.anchor[1] + 34 : Sh()) - VH;
@@ -353,9 +355,9 @@ function fishGoes(f) {                               // off the lure: back to th
 
 // heading for drawing: follows the velocity, but holds the last one when the fish is nearly still (no spinning in place)
 function headingOf(f) {
-  if (f.h != null) { const a = Math.atan2(Math.sin(f.h) * k(f.d), Math.cos(f.h) || 0.0001); f.ang = a; return a; }
+  if (f.h != null) { const a = Math.atan2(Math.sin(f.h) * k(f.d), (Math.cos(f.h) || 0.0001) * ky()); f.ang = a; return a; }
   const v = Math.hypot(f.vx, f.vd);
-  if (v > 0.02 || f.ang == null) { const a = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001)); f.ang = f.ang == null ? a : f.ang + Math.atan2(Math.sin(a - f.ang), Math.cos(a - f.ang)) * 0.25; }
+  if (v > 0.02 || f.ang == null) { const a = Math.atan2(f.vx * k(f.d), (f.vd || 0.0001) * ky()); f.ang = f.ang == null ? a : f.ang + Math.atan2(Math.sin(a - f.ang), Math.cos(a - f.ang)) * 0.25; }
   return f.ang;
 }
 
@@ -613,8 +615,7 @@ export const fishingScreen = {
     state.weather = weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
     // camera: follow the lure / fish once it is past the panel
     const aimPt = S.mode === 'aim' ? { x: Math.sin(S.aim) * (40 + 70 * Math.max(S.power, 0.5)), d: Math.cos(S.aim) * (40 + 70 * Math.max(S.power, 0.5)) } : null;
-    if (aimPt && LC()) { const dist = 12 + Math.max(S.power, 0.5) * (maxCast() - 12); aimPt.x = Math.sin(S.aim) * dist; aimPt.d = Math.cos(S.aim) * dist; }   // longcast: look out along the aim (half power until you charge, then where it will land)
-    const T = S.mode === 'fight' && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || ((!tall() || LC()) && aimPt);   // look where you aim (fish there are visible before the cast)
+    const T = S.mode === 'fight' && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || (!tall() && aimPt);   // wide fields: look where you aim
     const wantX = T ? Math.max(0, Math.min(Fw() - VW, sceneX(T.x, T.d) - VW / 2)) : baseX();
     const wantY = T ? Math.max(0, Math.min(base(), sceneY(T.d) - VU * 0.55)) : base();
     S.camX += (wantX - S.camX) * 0.15; S.camY += (wantY - S.camY) * 0.15;
@@ -655,7 +656,7 @@ export const fishingScreen = {
         else { f.pose = Math.hypot(f.vx, f.vd) > 0.05 ? (f.flee ? POSE.STRAIGHT : POSE.SLIGHT) : POSE.STRAIGHT; f.side = -(f.side || 1); f.poseT = f.flee ? 8 : 14; }
         f.water = waterAt(p.x, p.y);
       }
-      const fa = (f.kind === 1 ? 1 : 0.85) * shadeMul(p);
+      const fa = (ROMFISH ? 1 : f.kind === 1 ? 1 : 0.85) * shadeMul(p);
       if (ROMFISH && drawRomFish(f, f.lb, p.x, p.y, ang, f.depth, { speed: Math.hypot(f.vx || 0, f.vd || 0), alpha: fa, bottomFt: S.bottom, t: S.frame })) continue;
       if (uwReady(SPECIES[f.sp].id) && drawUwFish(f, f.lb, p.x, p.y, ang, streakLen(f.lb, persp(f.d)), f.depth, f.water, f.turn, fa)) continue;   // sprite fish
       const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d)), 'deep', f.sp, f.water, girthFor(f.lb));
@@ -704,18 +705,18 @@ export const fishingScreen = {
             F.side = r() < 0.5 ? -1 : 1; F.water = waterAt(p.x, p.y);
           }
           F.poseT--;
-          if (ROMFISH && (() => { const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
+          if (ROMFISH && (() => { const toBoat = Math.atan2(-F.x * k(F.d), -F.d * ky()), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
             const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want))); F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA));
-            const thrash = !F.run && (S.frame + (F.seed | 0)) % 48 < 14;                      // between runs: a burst of curls now and then
+            const thrash = !F.run && !input.down.A && (S.frame + (F.seed | 0)) % 96 < 10;     // between runs, not while being reeled: a short burst of curls
             const ok = drawRomFish(F, F.lb, p.x, p.y, F.angS, 3, { mode: thrash ? 'thrash' : 'swim', speed: F.run ? 0.2 : 0.06, alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame });
             const id = LURES[state.lureIdx].id;                                   // the lure stays in its mouth
-            const lr = rowFor(Math.sin(F.angS), -Math.cos(F.angS)), lh = (lureCentre(id, lr).len || 16) * 1.75 * 0.4;
-            if (ok && LURE_ART[id]) drawLure(id, p.x + Math.sin(F.angS) * lh, p.y - Math.cos(F.angS) * lh, lr, true, { centred: true, depthFt: 3, water: F.water, scale: 1.75 });
+            const lr = rowFor(Math.sin(F.angS), -Math.cos(F.angS)), lh = (lureCentre(id, lr).len || 16) * (Z >= 1.25 ? 1 : 1.75) * 0.4;
+            if (ok && LURE_ART[id]) drawLure(id, p.x + Math.sin(F.angS) * lh, p.y - Math.cos(F.angS) * lh, lr, true, { centred: true, depthFt: 3, water: F.water, scale: Z >= 1.25 ? 1 : 1.75 });
             return ok; })()) { /* ROM fish */ }
           else if (uwReady(SPECIES[F.sp].id)) {                               // sprite fish: turn smoothly toward the thrash heading, kick faster
             // as in the original: a steady heading with a little wobble — away (and to the side) on a run,
             // otherwise nose toward the boat, being led in
-            const toBoat = Math.atan2(-F.x * k(F.d), -F.d), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
+            const toBoat = Math.atan2(-F.x * k(F.d), -F.d * ky()), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
             const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want)));
             F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA)); F.uwRate = 0.5; F.uwFixed = true;
             drawUwFish(F, F.lb, p.x, p.y, F.angS, streakLen(F.lb, s), 3, F.water, dA, shadeMul(p));   // fought fish: just under the surface layer
@@ -738,7 +739,7 @@ export const fishingScreen = {
       const end = D2 ? (sunkL ? sink(toScreen(L.x, L.d, lift), 0) : toScreen(L.x, L.d, lift)) : sink(toScreen(L.x, L.d, lift), S.mode === 'casting' ? 0 : L.depth || 0);
       const crank = LURES[state.lureIdx].id === 'crank' && _img('fx/crankbait');
       // F: mid-flight the lure is nearer the camera → drawn bigger (up to 2.5× at the top of the arc), whole-pixel steps
-      const big = 1.75 * (S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1);   // drawn large enough to read, like the original
+      const big = (Z >= 1.25 ? 1 : 1.75) * (S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1);   // drawn large enough to read, like the original
       // heading from screen movement; water sampled every 10 frames under the lure
       const gnd = { x: sceneX(L.x, L.d), y: sceneY(L.d) };    // heading from travel in scene space (no arc lift, no camera)
       // slow reels move < 1 px a frame, so measure from an anchor and re-anchor every 1.5 px

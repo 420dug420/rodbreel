@@ -35,7 +35,7 @@ function frameList(block, r, kind) {
 
 // ---- one processed cell: flip, scale, shade, depth colour, soft edge ----
 const cache = new Map();
-const K = [0.11, 0.045, 0.07], MURK = [18, 58, 40];
+const K = [0.07, 0.03, 0.045], MURK = [18, 58, 40];   // eased: a 6 ft fish keeps most of its colour
 function cell(block, r, fi, kind, fx, fy, scale, dft, a8) {
   const key = `${block}|${r}|${kind}|${fi}|${fx}${fy}|${scale}|${dft}`; let c = cache.get(key); if (c) return c;
   const f = frameList(block, r, kind)[fi], src = getImage('fish_rom/' + block);
@@ -65,7 +65,7 @@ function cell(block, r, fi, kind, fx, fy, scale, dft, a8) {
   }
   let head = 0; const hx = Math.sin(a8), hy = -Math.cos(a8);                    // mouth: the far end of the body along the heading
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (D[y * W + x]) head = Math.max(head, (x + 0.5 - W / 2) * hx + (y + 0.5 - H / 2) * hy);
-  const norm = cnt ? 0.95 / (sum / cnt) : 1, m = 1 - Math.exp(-0.09 * dft), T = K.map(k => Math.exp(-k * dft));
+  const norm = cnt ? 0.95 / (sum / cnt) : 1, m = 1 - Math.exp(-0.05 * dft), T = K.map(k => Math.exp(-k * dft));
   for (let i = 0; i < W * H; i++) {
     const o = i * 4; if (!D[i]) { p[o + 3] = 0; continue; }
     const s = (sh[i] || 0.95) * norm, spec = sp[i] * 90;
@@ -73,7 +73,7 @@ function cell(block, r, fi, kind, fx, fy, scale, dft, a8) {
     p[o + 3] = 255;
   }
   g.putImageData(id, 0, 0);
-  const blur = dft > 4 ? Math.min(0.9, (dft - 4) * 0.08) : 0;
+  const blur = dft > 7 ? Math.min(0.7, (dft - 7) * 0.06) : 0;
   if (CAN_BLUR && blur > 0.1) { const b = cv(W, H), bg = b.getContext('2d'); bg.filter = `blur(${blur.toFixed(2)}px)`; bg.drawImage(c, 0, 0); c = b; }
   c.head = Math.max(0, head - 1);
   if (cache.size > 700) cache.clear();
