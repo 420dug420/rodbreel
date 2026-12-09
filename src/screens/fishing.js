@@ -208,7 +208,7 @@ function depthStep(lure, d, reeling, rodDown) {
 }
 function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); rdrop(x, d, size > 1.2 ? 3.5 : 2, size > 1.2 ? 3 : 1.4); }
 // experimental ripple sim: a pulse at a lake point (ft)
-function rdrop(x, d, r, s) { if (!RIPPLES || !S.sc) return; const p = toScreen(x, d); rdropPx(p.x * Z, p.y * Z, r, s); }
+function rdrop(x, d, r, s) { if (!RIPPLES || !S.sc || ![3, 4, 6].includes(state.weather)) return; const p = toScreen(x, d); rdropPx(p.x * Z, p.y * Z, r, s); }
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
 // the only message while fishing: the Ranger, mad, at the bottom when a fish is lost
@@ -832,7 +832,7 @@ export const fishingScreen = {
         for (const f of S.pop || []) { const p = sink(toScreen(f.x, f.d), f.depth); drawRomFish(f, f.lb, p.x, p.y, headingOf(f), f.depth, { sil: Math.min(1, k * 1.6), t: S.frame }); }
       }
     }
-    if (RIPPLES && S.sc) {                                                    // experiment: live ripples refract everything under the surface
+    if (RIPPLES && S.sc && [3, 4, 6].includes(state.weather)) {              // live ripples bend the water: rain only (light rain, rain, storm)
       const L = S.lure;
       if (L && S.mode === 'retrieve' && S.frame % 3 === 0 && (S.lureSpd || 0) > 0.01) rdrop(L.x, L.d, (L.depth || 0) < 0.5 ? 1.6 : 1, (L.depth || 0) < 0.5 ? 0.9 : 0.25);
       for (const f of S.pop || []) if ((f.depth || 9) < 1.5 && S.frame % 5 === 0 && Math.hypot(f.vx || 0, f.vd || 0) > 0.02) rdrop(f.x, f.d, 1.3, 0.35);

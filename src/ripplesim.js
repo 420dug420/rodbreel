@@ -5,7 +5,8 @@
 // dark troughs). Runs on screen pixels, after the underwater layers and before the pads.
 import { ctx } from './engine.js';
 
-export const RIPPLES = typeof location !== 'undefined' && /(^|,)ripples(,|$)/.test(new URLSearchParams(location.search).get('fx') || '');
+const FXQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('fx') || '' : 'none';
+export const RIPPLES = FXQ !== 'none';                // on (in rain only: see fishing.js); ?fx=none turns it off
 const CELL = 3;                                     // one height cell per 3×3 screen pixels
 let W = 0, H = 0, A = null, B = null, img = null, src = null;
 function ensure(w, h) {
@@ -46,8 +47,8 @@ function step(damp) {
 export function rippleFrame(w, h, camX, camY, Z, wind, rain) {
   ensure(w, h); follow(camX, camY, Z);
   // ambient: a few tiny drops so open water never goes glassy-dead; many more in rain
-  const n = rain ? 6 : wind > 0.5 ? 1 : Math.random() < 0.3 ? 1 : 0;
-  for (let i = 0; i < n; i++) drop(Math.random() * w, Math.random() * h, rain ? 1.2 : 1, (rain ? 1.4 : 0.5) * (Math.random() < 0.5 ? 1 : -1));
+  const n = rain ? 4 : 0;
+  for (let i = 0; i < n; i++) drop(Math.random() * w, Math.random() * h, rain ? 1.1 : 1, (rain ? 0.9 : 0.5) * (Math.random() < 0.5 ? 1 : -1));
   step(0.975); step(0.975);                         // two steps a frame: waves travel ~2 cells (6 px) a frame
   // refract the picture already on the canvas
   src = ctx.getImageData(0, 0, w, h); const s = src.data;
@@ -61,9 +62,9 @@ export function rippleFrame(w, h, camX, camY, Z, wind, rain) {
       const hL = A[i - 1] * (1 - fy) + A[i - 1 + W] * fy, hR = A[i + 1] * (1 - fy) + A[i + 1 + W] * fy;
       const hU = A[i - W] * (1 - fx) + A[i - W + 1] * fx, hD = A[i + W] * (1 - fx) + A[i + W + 1] * fx;
       const sx = hR - hL, sy = hD - hU;
-      let px = Math.round(x + sx * 6), py = Math.round(y + sy * 6);
+      let px = Math.round(x + sx * 3), py = Math.round(y + sy * 3);           // toned down: half the bend
       if (px < 0) px = 0; else if (px >= w) px = w - 1; if (py < 0) py = 0; else if (py >= h) py = h - 1;
-      const k = (py * w + px) * 4, d = (y * w + x) * 4, light = (-sx - sy) * 70;   // light from the upper left
+      const k = (py * w + px) * 4, d = (y * w + x) * 4, light = (-sx - sy) * 32;   // light from the upper left
       o[d] = s[k] + light; o[d + 1] = s[k + 1] + light; o[d + 2] = s[k + 2] + light * 0.9; o[d + 3] = 255;
     }
   }

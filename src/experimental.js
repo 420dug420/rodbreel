@@ -8,7 +8,7 @@
 import { ctx } from './engine.js';
 
 const FX = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('fx') || '') : '';
-const DEFAULT_ON = ['xray', 'wild'];                                         // kept: on for everyone unless ?fx=none
+const DEFAULT_ON = ['xray', 'wild', 'ripples', 'line', 'bait', 'clouds', 'mist', 'grade'];   // on for everyone unless ?fx=none
 export const fx = name => FX === 'all' || FX.split(',').includes(name) || (FX !== 'none' && DEFAULT_ON.includes(name));
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -72,7 +72,7 @@ function mistTex() {
   g.putImageData(im, 0, 0); return (MIST = c);
 }
 export function drawMist(camX, camY, bx, by, VW, VU, t, hour, weather) {
-  const amt = weather === 7 ? 0.5 : hour >= 5 && hour < 9 ? 0.35 * (1 - (hour - 5) / 4) : fx('mist') && FX !== 'all' ? 0.3 : 0;
+  const amt = weather === 7 ? 0.5 : hour >= 5 && hour < 9 ? 0.35 * (1 - (hour - 5) / 4) : FX.split(',').includes('mist') ? 0.3 : 0;   // naming it in the URL forces it on
   if (amt <= 0.02) return;
   const M = mistTex(), k = 1.3, ox = ((-(camX - bx) * k - t * 0.12) % 640 + 640) % 640 - 640, oy = ((-(camY - by) * k) % 320 + 320) % 320 - 320;
   ctx.save(); ctx.globalAlpha = amt;
