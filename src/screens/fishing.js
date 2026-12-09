@@ -169,6 +169,18 @@ function frogBonus() {
 // depth illusion: a light green see-through layer over the bottom, fish and sunk lure (under pads and shore),
 // then the scene's own ripple lines once more on top, so fish read as under the surface
 const VEIL = 'rgba(40,110,80,0.12)';
+// The strip behind the angler shows the field right at the boat, which the art paints as bright shallows; out where the
+// camera looks it is darker and bluer. Measure both sides of the split (the last rows of the water view, the first rows
+// of the panel), and pull the panel's colour toward the view's with a multiply, eased over ~1 s so it never pops.
+function matchPanel() {
+  const z = Z, y0 = Math.round(VU * z), w = Math.round(VW * z), hh = Math.round(6 * z);
+  let up, lo;
+  try { up = ctx.getImageData(0, y0 - hh, w, hh).data; lo = ctx.getImageData(0, y0 + 1, w, Math.round(VPANEL * z) - 2).data; } catch (e) { return; }
+  const avg = d => { let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return [r / n, g / n, b / n]; };
+  const a = avg(up), c = avg(lo), want = a.map((v, i) => Math.max(0.35, Math.min(1, (v + 4) / (c[i] + 4))));
+  S.panelTint = S.panelTint ? S.panelTint.map((v, i) => v + (want[i] - v) * 0.06) : want;
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${S.panelTint.map(v => Math.round(v * 255)).join(',')})`; ctx.fillRect(0, VU, VW, VPANEL); ctx.restore();
+}
 function waterLayer() { if (FORCE_PLAIN) return; ctx.save(); ctx.fillStyle = VEIL; ctx.fillRect(0, 0, VW, VU + VPANEL); ctx.restore(); }
 function surfaceLines(wind) {
   if (FORCE_PLAIN) return;
@@ -715,7 +727,11 @@ export const fishingScreen = {
     else if (DFX) drawDeep(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, state.weather, hour);
     else drawRows(S.sc, S.camX, S.camY, 0, VU, S.frame, wind, VW, 'under');      // water + bottom shadows; pads come after the fish
     if (D2) { drawStack(S.sc, baseX(), b + VU, baseX(), b + VU, VW, VPANEL, S.frame, VU); drawObjects(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW, 'over'); }
-    else if (DFX) { drawDeep(S.sc, baseX(), b + VU, baseX(), b + VU, VW, VPANEL, S.frame, wind, state.weather, hour, VU); drawObjects(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW, 'over'); }   // panel: same graded water, no seam
+    else if (DFX) {
+      drawDeep(S.sc, baseX(), b + VU, baseX(), b + VU, VW, VPANEL, S.frame, wind, state.weather, hour, VU);
+      matchPanel();                                                       // the water by the angler takes the colour of the water out there
+      drawObjects(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW, 'over');
+    }
     else drawRows(S.sc, baseX(), b + VU, VU, VPANEL, S.frame, wind, VW);
     S.fx.draw((x, d) => toScreen(x, d));
     // fish
@@ -915,8 +931,8 @@ export const fishingScreen = {
         for (let i = -3; i <= 3; i++) { ctx.fillRect(Math.round(p.x) + i, Math.round(p.y) + i, 1, 1); ctx.fillRect(Math.round(p.x) + i, Math.round(p.y) - i, 1, 1); } }
     }
     // HUD
-    if (fx('grade')) { const hq = new URLSearchParams(location.search).get('hour'); gradeFX(W, H, hq != null ? +hq : (state.localHour ? state.localHour() : 12), W / 2 + 14, H - 70, S.frame, state.weather); if (state.weather >= 6) skyOverlay(W, U, state.weather); }   // experiment: time-of-day grading
-    else skyOverlay(W, U, state.weather);
+    if (fx('grade')) { const hq = new URLSearchParams(location.search).get('hour'); gradeFX(W, H, hq != null ? +hq : (state.localHour ? state.localHour() : 12), W / 2 + 14, H - 70, S.frame, state.weather); if (state.weather >= 6) skyOverlay(W, H, state.weather); }   // experiment: time-of-day grading
+    else skyOverlay(W, H, state.weather);
     if (snapping) return;
     topHud(S.tempF);
     drawFeed(6, 34, W - 40, U - 36);
