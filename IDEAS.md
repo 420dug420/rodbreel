@@ -16,6 +16,14 @@ Decisions from the brainstorm on 2026-12-09 (Baron's answers). Nothing here is b
 - **Loons show fish:** where a loon dives, fish are close (the loon already surfaces near fish).
 - **Lake monster:** yes, one named lake monster, but not yet.
 - **Music:** Baron will source music.
+- **Fish are individuals, the lake remembers:** every fish has an ID, weight and history kept across days on the server.
+  Released fish come back bigger and warier of the lure that caught them; a fish card lists who caught it. Keeping vs
+  releasing changes the shared lake (needs a refill rule so a small community can't fish a spot out).
+- **The lake monster grows out of play:** a fish that escapes enough anglers (snaps, thrown hooks) gains weight and a
+  generated name ("THE ONE THAT GOT AWAY FROM 6 OF YOU"). Seed one early so it doesn't take weeks.
+- **Lost lures stay in the lake:** a snapped or snagged lure stays on the bottom where it was lost, for everyone;
+  others can snag it up and keep it. Cap per spot. Pairs with "fish keeps your lure".
+- **Fish learn the meta:** the lure that caught the most fish server-wide yesterday works 10-20% worse today.
 
 ## No
 - Sonar fish finder (m1), side cutaway (m2), lake changing day to day (water level, spawning beds, cold fronts),
