@@ -6,26 +6,50 @@ import { ctx } from './engine.js';
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const px = (g, c, pts) => { g.fillStyle = c; for (const [x, y, w = 1, h = 1] of pts) g.fillRect(x, y, w, h); };
-// sprites face right (+x), centre at the canvas centre
+// sprites face right (+x), centre at the canvas centre. Drawn larger with shading so they read at the close camera.
 let SPR = null;
 function sprites() {
   if (SPR) return SPR;
-  const loon = cv(18, 9), g = loon.getContext('2d');
-  px(g, '#0c1210', [[3, 2, 10, 5], [2, 3, 1, 3], [13, 3, 2, 3]]);                          // body
-  px(g, '#1a2420', [[4, 2, 8, 1]]);
-  for (let x = 4; x < 12; x += 2) for (let y = 3; y < 6; y++) if ((x + y) % 2) px(g, '#e8ece8', [[x, y]]);   // checkered back
-  px(g, '#0a0e0c', [[14, 3, 3, 3]]); px(g, '#d0d8d4', [[14, 2, 2, 1], [14, 6, 2, 1]]);        // head, white necklace
-  px(g, '#2a2e2c', [[17, 4, 1, 1]]); px(g, '#b02020', [[15, 3, 1, 1]]);                     // bill, red eye
-  const heron = cv(26, 12), h = heron.getContext('2d');
-  px(h, '#8a9498', [[2, 3, 10, 6], [1, 4, 1, 4]]); px(h, '#6c767a', [[3, 3, 8, 1], [3, 8, 8, 1]]);     // body
-  px(h, '#c8cccc', [[12, 5, 6, 2]]);                                                          // neck
-  px(h, '#e8ecec', [[18, 4, 3, 3]]); px(h, '#1a1e20', [[19, 4, 2, 1]]);                      // head, black crest
-  px(h, '#e0b020', [[21, 5, 4, 1]]);                                                          // bill
-  const fly = cv(7, 7), f = fly.getContext('2d');
-  px(f, '#2050c0', [[1, 3, 5, 1]]); px(f, '#40e0f0', [[5, 3, 1, 1]]);
-  px(f, 'rgba(220,240,255,0.8)', [[2, 1, 1, 2], [4, 1, 1, 2], [2, 4, 1, 2], [4, 4, 1, 2]]);
+  // loon, 30×13: black body with a sheen, white checker on the back, striped white necklace, dark green head, red eye
+  const loon = cv(30, 13), g = loon.getContext('2d');
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 30; x++) {
+    const bx = (x - 11) / 10, by = (y - 6.5) / 5, inBody = bx * bx + by * by <= 1 && x >= 2;
+    const hx = x - 22.5, hy = y - 6.5, inHead = hx * hx + hy * hy <= 12.5, inNeck = x >= 18 && x <= 21 && Math.abs(y - 6.5) <= 3;
+    let c = null;
+    if (inBody) {
+      c = by < -0.2 ? '#22302c' : '#0c1210';
+      if (x >= 6 && x <= 16 && Math.abs(by) < 0.75 && (x + y) % 2 === 0 && (x % 4 < 2)) c = '#e8ece6';   // checker
+      if (by > 0.75) c = '#060908';
+    }
+    if (inNeck) c = (x === 19 || x === 21) && (y % 2 === 0) ? '#e8ece6' : '#0e1a14';                       // necklace stripes
+    if (inHead) c = hy < -1 ? '#1c3a2c' : '#0e1c16';
+    if (x === 23 && y === 5) c = '#d02020';                                                                  // eye
+    if (x >= 25 && x <= 29 && (y === 6 || (y === 7 && x <= 27))) c = '#3a3e3c';                            // bill
+    if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
+  }
+  // great blue heron, 36×17: blue-grey body, dark wing edge, white S-neck, black crest, yellow dagger bill
+  const heron = cv(36, 17), h = heron.getContext('2d');
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 36; x++) {
+    const bx = (x - 10) / 9, by = (y - 8.5) / 6, inBody = bx * bx + by * by <= 1;
+    let c = null;
+    if (inBody) c = Math.abs(by) > 0.7 ? '#4e5a62' : by < -0.1 ? '#9aa8b0' : '#7f8c94';
+    if (x < 3 && Math.abs(y - 8.5) < 2) c = '#3c464c';                                                   // tail
+    const nx = x - 19, ny = y - (8.5 + Math.sin(nx / 9 * Math.PI) * 2);
+    if (nx >= 0 && nx <= 9 && Math.abs(ny) <= 1) c = ny < 0 ? '#f2f4f2' : '#d6dad8';                       // neck
+    const hx = x - 29.5, hy = y - 8.5; if (hx * hx + hy * hy <= 5) c = hy < 0 ? '#fafcfa' : '#e2e6e4';     // head
+    if (x >= 27 && x <= 31 && y === 7) c = '#141618';                                                       // crest stripe
+    if (x >= 32 && x <= 35 && (y === 8 || (y === 9 && x <= 33))) c = '#e8b828';                            // bill
+    if (c) { h.fillStyle = c; h.fillRect(x, y, 1, 1); }
+  }
+  // dragonfly, 13×13: blue segmented body, teal head, four glassy wings
+  const fly = cv(13, 13), f = fly.getContext('2d');
+  f.fillStyle = 'rgba(210,235,255,0.55)'; for (const [x, y, w, hh] of [[3, 2, 2, 4], [6, 2, 2, 4], [3, 7, 2, 4], [6, 7, 2, 4]]) f.fillRect(x, y, w, hh);
+  f.fillStyle = 'rgba(255,255,255,0.8)'; f.fillRect(4, 2, 1, 1); f.fillRect(7, 10, 1, 1);
+  for (let x = 0; x < 10; x++) { f.fillStyle = x % 2 ? '#2a5ad0' : '#1a3aa0'; f.fillRect(x, 6, 1, 1); }
+  f.fillStyle = '#30d8e8'; f.fillRect(10, 5, 2, 3);
   return (SPR = { loon, heron, fly });
 }
+export const wildSprites = () => sprites();
 
 export function makeWildlife(seed, homes, maxFt, habitat) {
   let s = seed | 0; const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

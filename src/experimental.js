@@ -8,7 +8,8 @@
 import { ctx } from './engine.js';
 
 const FX = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('fx') || '') : '';
-export const fx = name => FX === 'all' || FX.split(',').includes(name);
+const DEFAULT_ON = ['xray', 'wild'];                                         // kept: on for everyone unless ?fx=none
+export const fx = name => FX === 'all' || FX.split(',').includes(name) || (FX !== 'none' && DEFAULT_ON.includes(name));
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
