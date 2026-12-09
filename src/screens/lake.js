@@ -14,6 +14,7 @@ import { sfx, loop, loons } from '../sound.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
 import { hashStr, rng } from '../shared/rules.js';
+const WQ = typeof location !== 'undefined' && /test\.html|[?&]dev/.test(location.href) ? new URLSearchParams(location.search).get('weather') : null;   // test page: ?weather=0-7 forces it
 
 const W = CONFIG.W, H = CONFIG.H;
 const HEADINGS = { north: -Math.PI / 2, south: Math.PI / 2, east: 0, west: Math.PI };
@@ -92,7 +93,7 @@ export const lakeScreen = {
   inSlip() { const r = LAKES[state.lakeId].ret, b = state.boat; return b.x >= r[0] && b.y >= r[1] && b.x < r[0] + r[2] && b.y < r[1] + r[3]; },
   update() {
     maybeHint();
-    state.weather = weatherAt(state.tid, state.localHour());
+    state.weather = WQ != null ? +WQ : weatherAt(state.tid, state.localHour());
     if (!lake.img) return;
     const b = state.boat;
     if (pause.update()) { sendPresence('idle'); return; }

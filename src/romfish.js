@@ -106,6 +106,7 @@ export function drawRomFish(f, lb, x, y, angle, depthFt, opts = {}) {
   const mx = x, my = y; x = mx - Math.sin(a8) * c.head; y = my + Math.cos(a8) * c.head;
   const alpha = opts.alpha ?? 1, bottom = Math.max(dft + 1, opts.bottomFt || 14), hgt = bottom - dft;
   // shadow on the bottom: further out and softer the higher the fish
+  if (opts.sil) { const s0 = shadowOf(c, 0); ctx.save(); ctx.globalAlpha = opts.sil; ctx.drawImage(s0, Math.round(x - s0.width / 2), Math.round(y - s0.height / 2)); ctx.restore(); return true; }   // backlit silhouette (lightning)
   const s = shadowOf(c, hgt);
   ctx.save(); ctx.globalAlpha = alpha * Math.max(0.12, 0.62 - 0.03 * hgt);
   ctx.drawImage(s, Math.round(x - s.width / 2 + hgt * 1.3 + 2), Math.round(y - s.height / 2 + hgt * 2.1 + 3)); ctx.restore();

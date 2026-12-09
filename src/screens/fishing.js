@@ -47,10 +47,13 @@ import { loadImages } from '../engine.js';
 import { DEPTH2, drawStack, layerShift, fishShadow, lureShadow, ZBED, ZFISH } from '../depthfx2.js';
 import { setShadowHook } from '../uwfish.js';
 import { RIPPLES, drop as rdropPx, rippleFrame } from '../ripplesim.js';
-import { fx, drawLine, drawClouds, drawMist } from '../experimental.js';
+import { fx, drawLine, drawClouds, drawMist, gradeFX, xrayLight } from '../experimental.js';
+import { stormFlash } from './hud.js';
+import { makeWildlife, stepWildlife, drawWildlife } from '../wildlife.js';
 import { makeSchools, stepSchools, drawSchools } from '../baitfish.js';
 import { ROMFISH, drawRomFish, romSurfReady, startRomSurface, drawRomSurface, romSurfDone } from '../romfish.js';
 import { setPadShadows } from '../scene.js';
+const WQ = typeof location !== 'undefined' && /test\.html|[?&]dev/.test(location.href) ? new URLSearchParams(location.search).get('weather') : null;   // test page: ?weather=0-7 forces it
 
 const W = CONFIG.W, H = CONFIG.H;
 const PANEL = 86, U = H - PANEL;            // player panel height; upper view height
@@ -434,6 +437,7 @@ async function spawnPop() {
     const rr = rng(hashStr(state.tid + f.id)), hp = homes.get(key), dep = 1 + rr() * 5;
     return { ...f, homePt: hp, x: hp.x + (rr() - 0.5) * 10, d: hp.d + (rr() - 0.5) * 6, vx: 0, vd: 0, depth: dep, depth0: dep, kind: 0, spook: 0, h8: Math.floor(rr() * 8) };
   });
+  if (fx('wild')) S.wild = makeWildlife(hashStr(state.tid + S.spot.id + ':wild'), [...homes.values()], maxCast(), S.spot.habitat);   // experiment: wildlife
   if (fx('bait')) S.bait = makeSchools(hashStr(state.tid + S.spot.id + ':bait'), [...homes.values()], maxCast());   // experiment: minnow schools
 }
 function backToPop(f) { if (!S.pop || S.pop.includes(f)) return; S.pop.push(f); leave(f); }
@@ -676,9 +680,10 @@ export const fishingScreen = {
       else if (--S.window <= 0) { fishGoes(S.fish); S.mode = 'retrieve'; }
     } else if (S.mode === 'fight') updateFight();
     updateFish(); updatePop();
+    if (S.wild) stepWildlife(S.wild, S.pop || [], (x, d, big) => { ripple(x, d, big ? 2 : 1); rdrop(x, d, big ? 3 : 2, big ? 2 : 1); });
     if (S.bait) stepSchools(S.bait, [...(S.pop || []).filter(f => (f.depth || 9) < 6).map(f => ({ x: f.x, d: f.d, bass: true })), ...(S.lure && (S.lureSpd || 0) > 0.02 ? [{ x: S.lure.x, d: S.lure.d }] : [])],
       (x, d) => { ripple(x, d, 2); rdrop(x, d, 4, 3); });
-    state.weather = weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
+    state.weather = WQ != null ? +WQ : weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
     // camera: follow the lure / fish once it is past the panel
     const aimPt = S.mode === 'aim' ? { x: Math.sin(S.aim) * (40 + 70 * Math.max(S.power, 0.5)), d: Math.cos(S.aim) * (40 + 70 * Math.max(S.power, 0.5)) } : null;
     const T = S.mode === 'fight' && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || (!tall() && aimPt);   // wide fields: look where you aim
@@ -804,6 +809,13 @@ export const fishingScreen = {
       }
     }
     ctx.restore();                                                            // end of the fish clip
+    if (fx('xray') && state.weather === 6 && ROMFISH) {                      // experiment: lightning lights the bottom, fish show as silhouettes
+      const k = Math.max(0, 1 - (performance.now() - stormFlash()) / 450);
+      if (k > 0.02) {
+        xrayLight(VW, split() ? VU : VU + VPANEL, k);
+        for (const f of S.pop || []) { const p = sink(toScreen(f.x, f.d), f.depth); drawRomFish(f, f.lb, p.x, p.y, headingOf(f), f.depth, { sil: Math.min(1, k * 1.6), t: S.frame }); }
+      }
+    }
     if (RIPPLES && S.sc) {                                                    // experiment: live ripples refract everything under the surface
       const L = S.lure;
       if (L && S.mode === 'retrieve' && S.frame % 3 === 0 && (S.lureSpd || 0) > 0.01) rdrop(L.x, L.d, (L.depth || 0) < 0.5 ? 1.6 : 1, (L.depth || 0) < 0.5 ? 0.9 : 0.25);
@@ -871,6 +883,7 @@ export const fishingScreen = {
     if (lureNow && !sunk) drawLureNow();
     // foreground overlay (branches, near reeds) sits in front of lure / fish
     if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, VU, VW); drawFg(S.sc, baseX(), b + VU, VU, VPANEL, VW); }
+    if (S.wild) drawWildlife(S.wild, (x, d) => toScreen(x, d), S.frame);   // experiment: loons, heron, dragonflies
     if (fx('mist') || fx('all')) drawMist(S.camX, S.camY, baseX(), base(), VW, split() ? VU : VU + VPANEL, S.frame, state.localHour ? state.localHour() : 12, state.weather);   // experiment: mist above the water
     if (DFX) drawNear(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, TREES);
     // split line: drawn once the action has left the player panel
@@ -902,7 +915,8 @@ export const fishingScreen = {
         for (let i = -3; i <= 3; i++) { ctx.fillRect(Math.round(p.x) + i, Math.round(p.y) + i, 1, 1); ctx.fillRect(Math.round(p.x) + i, Math.round(p.y) - i, 1, 1); } }
     }
     // HUD
-    skyOverlay(W, U, state.weather);
+    if (fx('grade')) { const hq = new URLSearchParams(location.search).get('hour'); gradeFX(W, H, hq != null ? +hq : (state.localHour ? state.localHour() : 12), W / 2 + 14, H - 70, S.frame, state.weather); if (state.weather >= 6) skyOverlay(W, U, state.weather); }   // experiment: time-of-day grading
+    else skyOverlay(W, U, state.weather);
     if (snapping) return;
     topHud(S.tempF);
     drawFeed(6, 34, W - 40, U - 36);

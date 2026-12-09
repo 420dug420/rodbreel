@@ -78,3 +78,44 @@ export function drawMist(camX, camY, bx, by, VW, VU, t, hour, weather) {
   for (let y = oy; y < VU; y += 320) for (let x = ox; x < VW; x += 640) ctx.drawImage(M, Math.round(x), Math.round(y));
   ctx.restore();
 }
+
+// ---- grade: time-of-day colour grading (multiply + light), replaces the flat sky tint ----
+// hour: 0-24 (fractional). (lx, ly): the angler's lantern on screen. t: frame
+const GRADE = [  // [hour, multiply rgb, glow rgb, glow alpha (top of the view), lantern 0..1, moon 0..1]
+  [0, [70, 88, 150], [80, 110, 170], 0.0, 1, 1], [4.5, [80, 92, 150], [90, 110, 170], 0.0, 1, 0.8],
+  [6, [255, 196, 170], [255, 170, 110], 0.35, 0.5, 0], [8, [255, 236, 214], [255, 220, 170], 0.15, 0, 0],
+  [11, [255, 255, 255], [255, 255, 255], 0, 0, 0], [16, [255, 250, 236], [255, 240, 200], 0.05, 0, 0],
+  [19, [255, 178, 128], [255, 150, 70], 0.4, 0.2, 0], [20.5, [150, 120, 170], [200, 110, 90], 0.25, 0.7, 0.3],
+  [22, [70, 88, 150], [80, 110, 170], 0, 1, 1], [24, [70, 88, 150], [80, 110, 170], 0, 1, 1]];
+export function gradeFX(w, h, hour, lx, ly, t, weather) {
+  let a = GRADE[0], b = GRADE[0];
+  for (let i = 0; i < GRADE.length - 1; i++) if (hour >= GRADE[i][0] && hour < GRADE[i + 1][0]) { a = GRADE[i]; b = GRADE[i + 1]; }
+  const f = (hour - a[0]) / Math.max(0.01, b[0] - a[0]), m = (x, y) => x + (y - x) * f;
+  const mul = a[1].map((v, i) => m(v, b[1][i]) | 0), glow = a[2].map((v, i) => m(v, b[2][i]) | 0), ga = m(a[3], b[3]), lan = m(a[4], b[4]), moon = m(a[5], b[5]);
+  ctx.save();
+  if (mul.some(v => v < 254)) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${mul})`; ctx.fillRect(0, 0, w, h); }
+  if (ga > 0.01) {                                                                // low sun: warm light from the far shore
+    const g = ctx.createLinearGradient(0, 0, 0, h * 0.6); g.addColorStop(0, `rgba(${glow},${ga})`); g.addColorStop(1, `rgba(${glow},0)`);
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+  if (moon > 0.05 && weather < 3) {                                               // moon path: a column of glitter on the far water
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#c8d8ff';
+    for (let i = 0; i < 70; i++) {
+      const y = (i * 37 % 100) / 100 * h * 0.55, spread = 6 + y * 0.25, x = w * 0.62 + Math.sin(i * 12.9 + t * 0.07) * spread;
+      if (((t + i * 7) % 24) < 12) { ctx.globalAlpha = moon * 0.8; ctx.fillRect(Math.round(x), Math.round(y), (i % 3) + 1, 1); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (lan > 0.05) {                                                               // lantern on the boat: warm pool of light
+    const fl = 1 + Math.sin(t * 0.13) * 0.04 + Math.sin(t * 0.31) * 0.03, R = 95 * fl;
+    const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, R);
+    g.addColorStop(0, `rgba(255,200,120,${0.55 * lan})`); g.addColorStop(0.5, `rgba(255,170,90,${0.2 * lan})`); g.addColorStop(1, 'rgba(255,160,80,0)');
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+// ---- lightning X-ray: for a moment after a flash the whole bottom lights and every fish shows as a silhouette ----
+export function xrayLight(w, h, k) {
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(190,215,255,${(0.65 * k).toFixed(3)})`; ctx.fillRect(0, 0, w, h); ctx.restore();
+}

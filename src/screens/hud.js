@@ -19,6 +19,7 @@ export function clock() {
 // light through the day (real Toronto clock, tournament runs to 9 PM) + fog. cx, cy: clear spot (boat) in fog.
 let skyT = 0, skyHr = 12;
 const storm = { next: 0, flash: -1e9, boom: 0 };
+export const stormFlash = () => storm.flash;          // last lightning (performance.now ms)
 export function skyOverlay(w, h, weather, cx = null, cy = null) {
   if (Date.now() - skyT > 15000) { const t = localParts(Date.now()); skyHr = t.h + t.min / 60; skyT = Date.now(); }   // clock read every 15 s
   const hr = skyHr;
