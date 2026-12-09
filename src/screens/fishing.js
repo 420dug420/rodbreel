@@ -430,11 +430,16 @@ const surfId = F => { const id = SPECIES[F.sp].id; if (id !== 'largemouth_bass')
 function homePoint(rr) {
   const hab = S.sc && S.sc.habitat, surf = S.sc && S.sc.surface;
   for (let i = 0; i < 120; i++) {
-    const far = i < 90 && rr() < 0.8;                         // 80%: the far quarter of the water (back of the scene)
-    const px = rr() * Fw(), py = far ? rr() * Sh() * 0.25 : rr() * Sh() * 0.92, sf = surf ? surf.at(px, py) : 0;
+    // where in the scene (fraction of its height from the top): 55% in the back band, moved down 20% from the top
+    // (0.20-0.45), 30% around mid scene (0.40-0.62), the rest anywhere from 0.20 down
+    // longcast fields measure it on the water you can cast to (boat to the farthest cast), so a scene whose boat sits
+    // high (marina, dam) still gets fish across its water
+    const band = rr(), lo = i >= 90 ? 0.2 : band < 0.55 ? 0.2 : band < 0.85 ? 0.4 : 0.2, hi = i >= 90 ? 0.92 : band < 0.55 ? 0.45 : band < 0.85 ? 0.62 : 0.92;
+    const fr = lo + rr() * (hi - lo), px = rr() * Fw();
+    const py = LC() ? S.sc.anchor[1] - (1 - fr) * maxCast() * PXFT : fr * Sh(), sf = surf ? surf.at(px, py) : 0;
     if (surf && !(sf === 0 || sf === 3 || sf === 7)) continue;
-    const q = fieldToFt(px, py);
-    if (q.d < 28 || q.d > MAXFT_() - 6 || Math.abs(q.x) > halfWidth(q.d)) continue;   // never hang about near the boat
+    const q = fieldToFt(px, py), near = LC() ? Math.min(28, maxCast() * 0.3) : 28;
+    if (q.d < near || q.d > maxCast() - 3 || Math.abs(q.x) > halfWidth(q.d)) continue;   // never hang about near the boat
     if (!hab || i > 60 || (hab.at(px, py) !== 0 && hab.at(px, py) !== 7)) return q;   // cover first, then anywhere wet
   }
   return { x: 0, d: 30 };

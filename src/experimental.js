@@ -83,7 +83,7 @@ export function drawMist(camX, camY, bx, by, VW, VU, t, hour, weather) {
 // ---- grade: time-of-day colour grading (multiply + light), replaces the flat sky tint ----
 // hour: 0-24 (fractional). (lx, ly): the angler's lantern on screen. t: frame
 const GRADE = [  // [hour, multiply rgb, glow rgb, glow alpha (top of the view), lantern 0..1, moon 0..1]
-  [0, [70, 88, 150], [80, 110, 170], 0.0, 1, 1], [4.5, [80, 92, 150], [90, 110, 170], 0.0, 1, 0.8],
+  [0, [70, 88, 150], [80, 110, 170], 0.0, 0, 1], [4.5, [80, 92, 150], [90, 110, 170], 0.0, 0, 0.8],
   [6, [255, 196, 170], [255, 170, 110], 0.35, 0.5, 0], [8, [255, 236, 214], [255, 220, 170], 0.15, 0, 0],
   [11, [255, 255, 255], [255, 255, 255], 0, 0, 0], [16, [255, 250, 236], [255, 240, 200], 0.05, 0, 0],
   [19, [255, 178, 128], [255, 150, 70], 0.4, 0.2, 0], [20.5, [150, 120, 170], [200, 110, 90], 0.25, 0.7, 0.3],
@@ -106,12 +106,6 @@ export function gradeFX(w, h, hour, lx, ly, t, weather) {
       if (((t + i * 7) % 24) < 12) { ctx.globalAlpha = moon * 0.8; ctx.fillRect(Math.round(x), Math.round(y), (i % 3) + 1, 1); }
     }
     ctx.globalAlpha = 1;
-  }
-  if (lan > 0.05) {                                                               // lantern on the boat: warm pool of light
-    const fl = 1 + Math.sin(t * 0.13) * 0.04 + Math.sin(t * 0.31) * 0.03, R = 95 * fl;
-    const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, R);
-    g.addColorStop(0, `rgba(255,200,120,${0.55 * lan})`); g.addColorStop(0.5, `rgba(255,170,90,${0.2 * lan})`); g.addColorStop(1, 'rgba(255,160,80,0)');
-    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   }
   ctx.restore();
 }
