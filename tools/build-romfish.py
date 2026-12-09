@@ -11,48 +11,41 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 S = np.array(Image.open(ROOT / 'assets/_ref/rom_fish_sheet.png').convert('RGB'))
 MAG = (S[..., 0] == 255) & (S[..., 1] == 0) & (S[..., 2] == 255)
-BLOCKS = {'small': (506, 670), 'medium': (276, 504), 'large': (884, 1100)}
+# explicit row bands (sheet y) per block: steep diag, diag, vertical, horizontal. The large block's vertical and
+# horizontal rows touch (y 1064), so the band edge, not connected pieces, decides which row a pixel is in.
+BANDS = {'small': [(508, 546), (550, 589), (592, 641), (641, 668)],
+         'medium': [(278, 329), (342, 395), (400, 465), (466, 503)],
+         'large': [(886, 939), (943, 997), (1000, 1064), (1064, 1095)]}
+# the horizontal swim + mouth frames sit nose-to-tail on a fixed grid (they touch, so pieces can't separate them)
+HGRID = {'small': 48, 'medium': 64, 'large': 64}
 KINDS = [['swim'] * 4 + ['turn'] * 4] + [['swim'] * 4 + ['mouth'] * 2 + ['turn'] * 3] * 3
 out_dir = ROOT / 'assets/fish_rom'; out_dir.mkdir(parents=True, exist_ok=True)
 meta = {}
-for name, (y0, y1) in BLOCKS.items():
-    fg = ~MAG[y0:y1]; lab, n = ndimage.label(fg, structure=np.ones((3, 3)))
-    comps = []
-    for i, sl in enumerate(ndimage.find_objects(lab)):
-        m = lab[sl] == i + 1
-        if m.sum() < 25: continue
-        cy, cx = ndimage.center_of_mass(m); comps.append({'sl': sl, 'id': i + 1, 'cy': cy + sl[0].start, 'x0': sl[1].start, 'x1': sl[1].stop})
-    # 4 rows: sort by centre y and cut at the 3 biggest gaps
-    comps.sort(key=lambda c: c['cy']); ys = [c['cy'] for c in comps]
-    gaps = sorted(range(1, len(ys)), key=lambda i: ys[i] - ys[i - 1])[-3:]
-    rows, last = [], 0
-    for g in sorted(gaps): rows.append(comps[last:g]); last = g
-    rows.append(comps[last:])
+def tight(m, y0, x0):
+    ys, xs = np.nonzero(m); t, b, l, r = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    return np.dstack([S[y0 + t:y0 + b, x0 + l:x0 + r], m[t:b, l:r] * 255]).astype(np.uint8)
+for name, bands in BANDS.items():
     frames_all, rows_meta = [], []
-    for r, (row, kinds) in enumerate(zip(rows, KINDS)):
-        row.sort(key=lambda c: c['x0'])
+    for r, ((y0, y1), kinds) in enumerate(zip(bands, KINDS)):
+        fg = ~MAG[y0:y1]
         pieces = []
-        for c in row:
-            sl = c['sl']; m = (lab[sl] == c['id'])
-            pieces.append((m, sl))
-        # split merged pieces (touching frames) at the thinnest column until the count is right
-        while len(pieces) < len(kinds):
-            k = max(range(len(pieces)), key=lambda i: pieces[i][0].shape[1]); m, sl = pieces[k]; w = m.shape[1]
-            col = m.sum(0); lo, hi = int(w * 0.3), int(w * 0.7); cut = lo + int(np.argmin(col[lo:hi]))
-            a = (m[:, :cut], (sl[0], slice(sl[1].start, sl[1].start + cut))); b = (m[:, cut:], (sl[0], slice(sl[1].start + cut, sl[1].stop)))
-            pieces[k:k + 1] = [a, b]
-        assert len(pieces) == len(kinds), (name, r, len(pieces))
+        g = HGRID[name] if r == 3 else None
+        if g:                                                   # grid cells for the 6 straight frames, pieces after
+            for c in range(6): pieces.append(tight(fg[:, c * g:(c + 1) * g], y0, c * g))
+            rest = fg.copy(); rest[:, :6 * g] = False
+        else: rest = fg
+        lab, n = ndimage.label(rest, structure=np.ones((3, 3)))
+        objs = sorted([(o, k + 1) for k, o in enumerate(ndimage.find_objects(lab)) if (lab[o] == k + 1).sum() >= 25], key=lambda t: t[0][1].start)
+        for o, k in objs:
+            m = np.zeros_like(rest); m[o] = lab[o] == k; pieces.append(tight(m, y0, 0))
+        assert len(pieces) == len(kinds), (name, r, len(pieces), len(kinds))
         # row heading from the first swim frame (principal axis); head toward the upper / right end
-        m0, _ = pieces[0]; yy, xx = np.nonzero(m0); cov = np.cov(np.vstack([xx - xx.mean(), yy - yy.mean()]))
+        a0 = pieces[0][..., 3] > 0; yy, xx = np.nonzero(a0); cov = np.cov(np.vstack([xx - xx.mean(), yy - yy.mean()]))
         ev, evec = np.linalg.eigh(cov); vx, vy = evec[:, 1]
-        if vy > 0 or (abs(vy) < 1e-6 and vx < 0): vx, vy = -vx, -vy           # point up (screen y negative)
-        if abs(vy) < 0.2: vx, vy = abs(vx), vy                                  # horizontal: head right
-        ang = math.atan2(vx, -vy)                                                # 0 = up, clockwise
-        rows_meta.append({'angle': round(ang, 4), 'frames': []})
-        for (m, sl), kind in zip(pieces, kinds):
-            ys_, xs_ = np.nonzero(m); t, b, l, rr = ys_.min(), ys_.max() + 1, xs_.min(), xs_.max() + 1
-            rgb = S[y0:y1][sl][t:b, l:rr]; a = m[t:b, l:rr]
-            frames_all.append((np.dstack([rgb, a * 255]).astype(np.uint8), r, kind))
+        if vy > 0 or (abs(vy) < 1e-6 and vx < 0): vx, vy = -vx, -vy
+        if abs(vy) < 0.2: vx, vy = abs(vx), vy
+        rows_meta.append({'angle': round(math.atan2(vx, -vy), 4), 'frames': []})
+        for img, kind in zip(pieces, kinds): frames_all.append((img, r, kind))
     # pack into one strip atlas per block
     W = sum(f[0].shape[1] + 2 for f in frames_all); H = max(f[0].shape[0] for f in frames_all)
     atlas = np.zeros((H, W, 4), np.uint8); x = 0
