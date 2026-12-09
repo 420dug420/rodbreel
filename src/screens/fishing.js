@@ -14,7 +14,7 @@ import { cast, land, sendPresence, online, spotFish, hookFish, setGone } from '.
 import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
 import { activity } from '../shared/bite.js';
 import { rng } from '../shared/rules.js';
-import { drawRear, poseAt, clipLength, eventTime, angler8Ready, drawAngler8 } from '../players.js';
+import { drawRear, poseAt, clipLength, eventTime, angler8Ready, drawAngler8, holdFor } from '../players.js';
 import { topHud, meter, skyOverlay, chip, speech } from './hud.js';
 import { drawFeed } from '../chat.js';
 import { makePause } from './pause.js';
@@ -490,7 +490,8 @@ function updateFight() {
   // movement: a run takes line (more of it if you let it go), mostly straight out; otherwise reeling brings it in
   // (~4 ft/s; rod up while reeling ~5.5 ft/s)
   const haul = reeling && ry > 0;
-  if (F.run) { F.d += (reeling ? 0.05 : 0.1) * F.tired; F.x += F.dir * 0.05 * F.tired; }
+  S.lineOut = F.run ? (reeling ? 0.05 : 0.1) * F.tired : 0;           // ft/frame of line going out (drag sound)
+  if (F.run) { F.d += S.lineOut; F.x += F.dir * 0.05 * F.tired; }
   else { F.x += Math.sin(S.frame * 0.02 + F.seed) * 0.04; if (reeling) { F.d -= haul ? 0.095 : 0.07; F.x *= 0.997; } }
   F.d = Math.min(MAXFT_() - 4, F.d); F.x = Math.max(-halfWidth(F.d), Math.min(halfWidth(F.d), F.x));
   // tension: one smooth value, 0-100. It drifts toward a level set by what you and the fish are doing, so the bar
@@ -536,8 +537,18 @@ function angler8Frame() {
 const pullingBack = () => input.down.down && ['nibble', 'bite', 'fight'].includes(S.mode);
 function anglerPose() {
   if (S.clip === 'cast') return poseAt('cast', ms());
+  const since = f => (S.frame - f) * 1000 / 60;
+  // pumping: rod up on S (pull-up clip, holds at the top), back down when you let go (push-down clip)
+  const pump = pullingBack();
+  if (pump !== S.pumpOn) { S.pumpOn = pump; S.pumpF = S.frame; }
+  if (S.mode === 'fight' && S.F && since(S.hookFrame) < clipLength('pull_up') + 60) return poseAt('pull_up', since(S.hookFrame));   // the hookset: a hard snap up
+  if (pump) return poseAt('pull_up', since(S.pumpF));
+  if (S.mode === 'fight' && since(S.pumpF) < clipLength('push_down')) return poseAt('push_down', since(S.pumpF));
+  // a twitch with each pop / hop of the lure
+  if (S.mode === 'retrieve' && S.twitchF != null && S.frame - S.twitchF < 10) return poseAt('pull_up', since(S.twitchF) * 2.2);
+  // not reeling a lure that's out: the rod points at it
+  if (S.mode === 'retrieve' && S.lure && !input.down.A && !S.rodX && !S.rodY) return poseAt(holdFor(S.lure.x * k(S.lure.d), -S.lure.d * ky()), 0);
   if (S.mode === 'aim') return S.power > 0 ? 'windup' : S.aim < -0.85 ? poseAt('hold_left', 0) : S.aim > 0.85 ? poseAt('hold_right', 0) : S.aim < -0.25 ? 'upper_left' : S.aim > 0.25 ? 'upper_right' : 'release';
-  if (pullingBack()) return 'release';                          // holding S on a fish: rod up, bending (bend in draw)
   if (S.mode === 'fight' && S.F && !S.rodX) {                  // fighting: rod follows the fish unless you lead it
     const side = S.F.x < -4 ? -1 : S.F.x > 4 ? 1 : 0;
     if (!input.down.A && side) return side < 0 ? 'upper_left' : 'upper_right';
@@ -582,7 +593,8 @@ export const fishingScreen = {
     loop('reel_load', fighting && input.down.A ? 1 : 0, fighting && S.F.run ? 0.8 : 1);
     const mouthing = S.mode === 'nibble' || S.mode === 'bite';         // a fish on the lure takes a little line
     const taking = S.mode === 'bite' || (fighting && S.frame - S.hookFrame < 50);   // it takes it and runs with it: line peels off
-    loop('drag', fighting && S.F.run ? 1 : taking ? 1 : mouthing ? 0.35 : 0, fighting && S.F.run ? 0.85 + 0.3 * Math.min(1, S.F.tired) : taking ? 1 : mouthing ? 0.7 : 1);
+    const out = fighting ? Math.min(1, (S.lineOut || 0) / 0.1) : 0;   // 0..1: how fast line is going out
+    loop('drag', fighting && S.F.run ? 0.35 + 0.65 * out : taking ? 1 : mouthing ? 0.35 : 0, fighting && S.F.run ? 0.6 + 0.8 * out : taking ? 1.1 : mouthing ? 0.7 : 1);   // clicks speed up and rise with the line-out speed
     S.fx.step(); stepObjects(S.sc);
     if (S.frame % 14 === 0) {                               // glints on open water in view
       const px = S.camX + r() * VW, py = S.camY + r() * VU;
@@ -658,7 +670,7 @@ export const fishingScreen = {
           step += 0.075 * (burst ? P.hi : P.lo);                     // each lure moves to its own rhythm while reeled
           if (S.rodX && !L.onLand) L.vx = S.rodX;                  // A/D: bends the pull a little (below), no sideways slide
           if (!L.onLand && P.side) { const was = L.side || 0; L.side = Math.sin(S.reelT * Math.PI * 2 / P.sideT) * P.side; L.x += L.side - was; }   // walk / wobble / dart
-          if (ph === 0 && P.pop) { ripple(L.x, L.d, 1); pulse(); }  // a pop / hop starts: splash or puff
+          if (ph === 0 && P.pop) { ripple(L.x, L.d, 1); pulse(); S.twitchF = S.frame; }  // a pop / hop starts: splash or puff, rod twitch
           if (P.hop && burst && L.depth > 0.5) L.depth = Math.max(0, L.depth - P.hop / 60);   // hops lift it off the bottom
         }
       }

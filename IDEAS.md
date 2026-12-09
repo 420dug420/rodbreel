@@ -23,6 +23,7 @@ Decisions from the brainstorm on 2026-12-09 (Baron's answers). Nothing here is b
   generated name ("THE ONE THAT GOT AWAY FROM 6 OF YOU"). Seed one early so it doesn't take weeks.
 - **Lost lures stay in the lake:** a snapped or snagged lure stays on the bottom where it was lost, for everyone;
   others can snag it up and keep it. Cap per spot. Pairs with "fish keeps your lure".
+- **Hearing the lake:** splashes from feeding fish off-screen come from left or right in stereo (Web Audio panning), so you can fish by ear.
 - **Fish learn the meta:** the lure that caught the most fish server-wide yesterday works 10-20% worse today.
 
 ## No
