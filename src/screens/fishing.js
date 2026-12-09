@@ -46,6 +46,9 @@ import { DEPTHFX, drawDeep, drawMid, drawSky, drawNear, drawCanopyShade, bottomO
 import { loadImages } from '../engine.js';
 import { DEPTH2, drawStack, layerShift, fishShadow, lureShadow, ZBED, ZFISH } from '../depthfx2.js';
 import { setShadowHook } from '../uwfish.js';
+import { RIPPLES, drop as rdropPx, rippleFrame } from '../ripplesim.js';
+import { fx, drawLine, drawClouds, drawMist } from '../experimental.js';
+import { makeSchools, stepSchools, drawSchools } from '../baitfish.js';
 import { ROMFISH, drawRomFish, romSurfReady, startRomSurface, drawRomSurface, romSurfDone } from '../romfish.js';
 import { setPadShadows } from '../scene.js';
 
@@ -188,7 +191,9 @@ function depthStep(lure, d, reeling, rodDown) {
   }
   return d;
 }
-function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); }
+function ripple(x, d, size = 1) { S.fx.add(size > 1.2 ? 'landing' : 'ripple', x, d); rdrop(x, d, size > 1.2 ? 3.5 : 2, size > 1.2 ? 3 : 1.4); }
+// experimental ripple sim: a pulse at a lake point (ft)
+function rdrop(x, d, r, s) { if (!RIPPLES || !S.sc) return; const p = toScreen(x, d); rdropPx(p.x * Z, p.y * Z, r, s); }
 const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 
 // the only message while fishing: the Ranger, mad, at the bottom when a fish is lost
@@ -429,6 +434,7 @@ async function spawnPop() {
     const rr = rng(hashStr(state.tid + f.id)), hp = homes.get(key), dep = 1 + rr() * 5;
     return { ...f, homePt: hp, x: hp.x + (rr() - 0.5) * 10, d: hp.d + (rr() - 0.5) * 6, vx: 0, vd: 0, depth: dep, depth0: dep, kind: 0, spook: 0, h8: Math.floor(rr() * 8) };
   });
+  if (fx('bait')) S.bait = makeSchools(hashStr(state.tid + S.spot.id + ':bait'), [...homes.values()], maxCast());   // experiment: minnow schools
 }
 function backToPop(f) { if (!S.pop || S.pop.includes(f)) return; S.pop.push(f); leave(f); }
 // a lure landing on a fish scares it off (it backs away, then wanders home)
@@ -670,6 +676,8 @@ export const fishingScreen = {
       else if (--S.window <= 0) { fishGoes(S.fish); S.mode = 'retrieve'; }
     } else if (S.mode === 'fight') updateFight();
     updateFish(); updatePop();
+    if (S.bait) stepSchools(S.bait, [...(S.pop || []).filter(f => (f.depth || 9) < 6).map(f => ({ x: f.x, d: f.d, bass: true })), ...(S.lure && (S.lureSpd || 0) > 0.02 ? [{ x: S.lure.x, d: S.lure.d }] : [])],
+      (x, d) => { ripple(x, d, 2); rdrop(x, d, 4, 3); });
     state.weather = weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
     // camera: follow the lure / fish once it is past the panel
     const aimPt = S.mode === 'aim' ? { x: Math.sin(S.aim) * (40 + 70 * Math.max(S.power, 0.5)), d: Math.cos(S.aim) * (40 + 70 * Math.max(S.power, 0.5)) } : null;
@@ -693,6 +701,8 @@ export const fishingScreen = {
       if (!DFX) return p; const s2 = sinkShift(OFF, dep); return { ...p, x: p.x + s2.x, y: p.y + s2.y }; };   // always applied: no jump when a fish crosses the split
     setShadowHook(D2 ? (c, x, y, dep) => fishShadow(c, x, y, dep, S.bottom || 12, BVF) : null);
     if (D2) drawStack(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame);
+    if (fx('clouds') && S.sc.v2) drawClouds(S.camX, S.camY, VW, VU, S.frame, wind, state.weather);   // experiment: cloud shadows on the bottom
+    if (S.bait) drawSchools(S.bait, (x, d) => toScreen(x, d), S.frame);                              // experiment: bait
     if (D2 && S.lure && S.mode !== 'casting' && !(S.mode === 'fight' && S.F)) {                  // lure shadow on the bed, under everything
       const L = S.lure, sunkL = (L.depth || 0) >= 0.5, e = toScreen(L.x, L.d);
       if (e.vis && e.y < VU) lureShadow(e.x + (sunkL ? SF.x : 0), e.y + (sunkL ? SF.y : 0), L.depth || 0, S.bottom || 12, sunkL ? BVF : SB);
@@ -770,6 +780,7 @@ export const fishingScreen = {
           if (ROMFISH && (() => { const toBoat = Math.atan2(-F.x * k(F.d), -F.d * ky()), want = (F.run ? toBoat + Math.PI + F.dir * 0.5 : toBoat) + Math.sin(S.frame * 0.15 + F.seed) * 0.25;
             const dA = Math.atan2(Math.sin(want - (F.angS ?? want)), Math.cos(want - (F.angS ?? want))); F.angS = (F.angS ?? want) + Math.max(-0.07, Math.min(0.07, dA));
             const thrash = !F.run && !input.down.A && (S.frame + (F.seed | 0)) % 96 < 10;     // between runs, not while being reeled: a short burst of curls
+            S.lineEnd = { x: p.x * Z, y: p.y * Z };
             const ok = drawRomFish(F, F.lb, p.x, p.y, F.angS, 3, { mode: thrash ? 'thrash' : 'swim', speed: F.run ? 0.2 : 0.06, alpha: shadeMul(p), bottomFt: S.bottom, t: S.frame });
             const id = LURES[state.lureIdx].id;                                   // the lure stays in its mouth
             const lr = rowFor(Math.sin(F.angS), -Math.cos(F.angS)), lh = (lureCentre(id, lr).len || 16) * (Z >= 1.25 ? 1 : 1.75) * 0.4;
@@ -793,6 +804,15 @@ export const fishingScreen = {
       }
     }
     ctx.restore();                                                            // end of the fish clip
+    if (RIPPLES && S.sc) {                                                    // experiment: live ripples refract everything under the surface
+      const L = S.lure;
+      if (L && S.mode === 'retrieve' && S.frame % 3 === 0 && (S.lureSpd || 0) > 0.01) rdrop(L.x, L.d, (L.depth || 0) < 0.5 ? 1.6 : 1, (L.depth || 0) < 0.5 ? 0.9 : 0.25);
+      for (const f of S.pop || []) if ((f.depth || 9) < 1.5 && S.frame % 5 === 0 && Math.hypot(f.vx || 0, f.vd || 0) > 0.02) rdrop(f.x, f.d, 1.3, 0.35);
+      if (S.F && S.mode === 'fight' && S.frame % 4 === 0) rdrop(S.F.x, S.F.d, S.F.surf ? 3 : 1.5, S.F.surf ? 2.2 : 0.6);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      rippleFrame(Math.round(VW * Z), Math.round((split() ? VU : VU + VPANEL) * Z), S.camX, S.camY, Z, wind, [3, 4, 6].includes(state.weather));
+      ctx.restore();
+    }
     // pads, flowers, stumps (+ ripple plane on deepwater scenes) go over fish shadows. A sunk lure is drawn
     // before them (it can pass under pads); a lure on top or in the air after.
     const lureNow = !(S.mode === 'fight' && S.F) && S.lure, sunk = lureNow && S.mode !== 'casting' && (S.lure.depth || 0) >= 0.5;
@@ -800,6 +820,7 @@ export const fishingScreen = {
       const L = S.lure, lift = S.mode === 'casting' ? Math.sin(L.t * Math.PI) * (18 + L.td * 0.5) : 0;
       const sunkL = S.mode !== 'casting' && (L.depth || 0) >= 0.5;
       const end = D2 ? (sunkL ? sink(toScreen(L.x, L.d, lift), 0) : toScreen(L.x, L.d, lift)) : sink(toScreen(L.x, L.d, lift), S.mode === 'casting' ? 0 : L.depth || 0);
+      S.lineEnd = { x: end.x * Z, y: end.y * Z };                       // for the line experiment (screen px)
       const crank = LURES[state.lureIdx].id === 'crank' && _img('fx/crankbait');
       // F: mid-flight the lure is nearer the camera → drawn bigger (up to 2.5× at the top of the arc), whole-pixel steps
       const big = (Z >= 1.25 ? 1 : 1.75) * (S.mode === 'casting' ? 1 + Math.round(Math.sin(L.t * Math.PI) * 3) / 2 : 1);   // drawn large enough to read, like the original
@@ -850,6 +871,7 @@ export const fishingScreen = {
     if (lureNow && !sunk) drawLureNow();
     // foreground overlay (branches, near reeds) sits in front of lure / fish
     if (S.sc.fg) { drawFg(S.sc, S.camX, S.camY, 0, VU, VW); drawFg(S.sc, baseX(), b + VU, VU, VPANEL, VW); }
+    if (fx('mist') || fx('all')) drawMist(S.camX, S.camY, baseX(), base(), VW, split() ? VU : VU + VPANEL, S.frame, state.localHour ? state.localHour() : 12, state.weather);   // experiment: mist above the water
     if (DFX) drawNear(S.sc, S.camX, S.camY, baseX(), base(), VW, VU, S.frame, wind, TREES);
     // split line: drawn once the action has left the player panel
     if (split()) { ctx.fillStyle = '#000'; ctx.fillRect(0, VU - 1, VW, 3); }
@@ -857,8 +879,9 @@ export const fishingScreen = {
     // angler at 2× in the panel (rod under torso, head on top)
     ctx.save(); ctx.scale(2, 2);
     if (!(angler8Ready(state.profile.look) && drawAngler8(state.profile.look, angler8Frame(), W / 4, (H + 26) / 2)))
-      drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, pullingBack() ? Math.max(1.2, Math.max(0, S.tension) / 50) : S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
+      S.tip = drawRear(state.profile.look, anglerPose(), W / 4, (H + 26) / 2, null, pullingBack() ? Math.max(1.2, Math.max(0, S.tension) / 50) : S.mode === 'fight' ? Math.max(0, S.tension) / 50 : 0);
     ctx.restore();
+    if (fx('line') && S.tip && S.lineEnd && S.mode !== 'aim') drawLine({ x: S.tip.x * 2, y: S.tip.y * 2 }, S.lineEnd, S.mode === 'fight' ? S.tension : 25, wind, S.frame);   // experiment: the line
     // no fishing line drawn (as in the original): rod + tension meter carry the fight
     // aim + power
     if (S.mode === 'aim' && !snapping) {
