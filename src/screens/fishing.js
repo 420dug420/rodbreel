@@ -715,7 +715,9 @@ export const fishingScreen = {
     state.weather = WQ != null ? +WQ : weatherAt(state.tid, state.localHour());     // the seed can change the weather mid-day
     // camera: follow the lure / fish once it is past the panel
     const aimPt = S.mode === 'aim' ? { x: Math.sin(S.aim) * (40 + 70 * Math.max(S.power, 0.5)), d: Math.cos(S.aim) * (40 + 70 * Math.max(S.power, 0.5)) } : null;
-    const T = S.mode === 'fight' && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || (!tall() && aimPt);   // wide fields: look where you aim
+    // fight and landing follow the fish (in landing the old lure object still sits where the fish took it, far out:
+    // following that sent the camera flying to the top after a catch)
+    const T = (S.mode === 'fight' || S.mode === 'landing') && S.F ? S.F : S.lure || (S.mode === 'aim' && S.mark) || (!tall() && aimPt);   // wide fields: look where you aim
     const wantX = T ? Math.max(0, Math.min(Fw() - VW, sceneX(T.x, T.d) - VW / 2)) : baseX();
     const wantY = T ? Math.max(0, Math.min(base(), sceneY(T.d) - VU * 0.55)) : base();
     S.camX += (wantX - S.camX) * 0.15; S.camY += (wantY - S.camY) * 0.15;
