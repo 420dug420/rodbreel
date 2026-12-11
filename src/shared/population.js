@@ -67,7 +67,14 @@ function homeOf(tid, spotId, slot, size) {
   return Math.floor(r() * homesFor(tid, spotId));
 }
 
-// the day's monster: one spot, slot 0, first generation only
+// the day's monster: one spot, slot 0, first generation only. It lasts: every angler it gets away from (once each per day)
+// makes it MONSTER_GROW times heavier, up to MONSTER_MAX_LB; it moves to a new spot each day; landing it starts a new one.
+export const MONSTER_GROW = 1.1, MONSTER_MAX_LB = 99;
+export function monsterTitle(m) {
+  let n = []; try { n = typeof m.names === 'string' ? JSON.parse(m.names) : m.names || []; } catch {}
+  return !n.length ? '' : n.length === 1 ? `THE ONE THAT GOT AWAY FROM ${n[0]}` : `THE ONE THAT GOT AWAY FROM ${n.length} OF YOU`;
+}
+
 export function monsterSpot(tid, lakeId) { const s = LAKES[lakeId].spots; return s[Math.floor(R(tid, 'monster')() * s.length)].id; }
 
 // the fish in one slot (deterministic). gen = how many times this slot has been fished out today.

@@ -10,7 +10,7 @@ import { spotType } from '../shared/lakes.js';
 import { minFightMs, hashStr, SPECIES, RULES } from '../shared/rules.js';
 import { interest } from '../shared/bite.js';
 import { strainStep, startRun, RUN, STRAIN_FRAMES, SLACK_FRAMES, lineMeter } from '../shared/fight.js';
-import { cast, land, sendPresence, online, spotFish, hookFish, setGone } from '../net/net.js';
+import { cast, land, sendPresence, online, spotFish, hookFish, setGone, escape } from '../net/net.js';
 import { variantFor, markCaught, weatherAt, WEATHER_BITE } from '../shared/population.js';
 import { activity } from '../shared/bite.js';
 import { rng } from '../shared/rules.js';
@@ -215,9 +215,27 @@ const pokeAt = (x, d, str) => S.sc && poke(S.sc, sceneX(x, d), sceneY(d), str);
 const LOST = { snap: ['LINE SNAPPED!', 1], off: ['FISH GOT OFF!', 2] };
 function reset(lost) {
   if (LOST[lost]) S.ranger = { text: LOST[lost][0], emote: LOST[lost][1], until: performance.now() + 2800 };
+  if (LOST[lost] && S.mode === 'fight' && S.F) gotAway(S.F, lost, state.lureIdx, state.color);
   if (S.fish && S.fish.slot != null) backToPop(S.fish);                             // missed / reeled away: it swims off
   if (S.F && S.F.pop && S.mode !== 'landing') backToPop({ ...S.F.pop, x: S.F.x, d: S.F.d });   // got off the hook
   Object.assign(S, { mode: 'aim', lure: null, fish: null, claim: null, enc: null, F: null, tension: 0, marking: false, mark: null, notch: null, hookHold: 0, rhythm: 0, rh: null, fast: false, biting: false, clip: null, power: 0 }); }
+
+// a hooked fish broke off: tell the server (a snap leaves the lure in its mouth; the monster grows), then the fish
+// swimming at the spot carries its new weight and lures
+async function gotAway(F, how, lureIdx, color) {
+  const mine = S, slot = F.pop ? F.pop.slot : null;
+  const res = await escape(F.fishId, how, lureIdx, color); if (!res || S !== mine) return;
+  const o = slot != null && (S.pop || []).find(x => x.slot === slot);
+  if (o) { o.lures = res.lures || o.lures; if (res.monster) { o.lb = res.lb; o.title = res.title; o.stamina = Math.round(res.lb * 5 * ((o.type || 0) < 2 ? 1.25 : 0.8)); } }
+  if (res.monster) S.ranger = { text: res.grew ? `THE MONSTER GOT AWAY... AND IT'S GROWING. ${res.lb.toFixed(1)} LB NOW!` : 'THE MONSTER GOT AWAY AGAIN!', emote: 1, until: performance.now() + 4200 };
+  else if (how === 'snap') S.ranger = { text: 'LINE SNAPPED! IT SWAM OFF WITH YOUR LURE.', emote: 1, until: performance.now() + 3600 };
+}
+// a lure left in a fish's mouth (the newest one), hanging from the lip
+function mouthLure(f, x, y, ang, depth) {
+  const l = f.lures && f.lures[f.lures.length - 1], id = l && LURES[l.lure] && LURES[l.lure].id; if (!id || !LURE_ART[id]) return;
+  const lr = rowFor(Math.sin(ang), -Math.cos(ang)), sc = Z >= 1.25 ? 1 : 1.75, lh = (lureCentre(id, lr).len || 16) * sc * 0.4;
+  drawLure(id, x + Math.sin(ang) * lh, y - Math.cos(ang) * lh, lr, false, { centred: true, depthFt: depth, water: f.water, scale: sc });
+}
 
 async function splash() {
   const L = S.lure, surf = surfAt(L.x, L.d);
@@ -337,7 +355,7 @@ function seesLure(f, L, mul) {
 // feeding hours, rhythm. ROM ladder: under 60 rarely takes it, 60-90 often, 90+ nearly always.
 function takeChance(f) {
   const I = interest(f.sp, f.cls || 0, { tempF: S.tempF, hour: state.localHour(), spotType: S.st, lureIdx: state.lureIdx, color: state.color, rhythm: S.rhythm + frogBonus() });
-  return I >= 90 ? 0.9 : I >= 60 ? 0.5 : 0.1;
+  return (I >= 90 ? 0.9 : I >= 60 ? 0.5 : 0.1) * (f.lures && f.lures.length ? 0.5 : 1);   // a fish with a lure in its mouth is wary
 }
 // while a fish is on the lure (nibble / bite): reel creeps it in at ~0.7 ft/s, the fish follows head first,
 // swishes now and then and takes a little line
@@ -352,7 +370,7 @@ function onLure(f) {                                 // ROM kind 3: on the lure,
   S.pop.splice(S.pop.indexOf(f), 1);
   for (const o of S.pop) if (o.kind === 1) leave(o);  // only one fish on the lure; the rest give up
   f.kind = 3; f.vx = 0; f.vd = 0; f.spd = 0; S.fish = f;
-  S.enc = { fishId: null, sp: f.sp, cls: f.cls, size: f.size, type: f.type, lb: f.lb, stamina: f.stamina, monster: f.monster };
+  S.enc = { fishId: null, sp: f.sp, cls: f.cls, size: f.size, type: f.type, lb: f.lb, stamina: f.stamina, monster: f.monster, title: f.title, lures: f.lures };
   const enc = S.enc;
   S.claim = hookFish(S.spot, f).then(h => { if (S.enc === enc) enc.fishId = h.fishId; return h; }).catch(() => null);   // online: refused if someone else caught it
   S.mode = 'nibble'; S.window = 60 + Math.floor(r() * 90); S.nibHold = 0;   // 1-2.5 s, then the 1 s hook window
@@ -769,7 +787,7 @@ export const fishingScreen = {
         f.water = waterAt(p.x, p.y);
       }
       const fa = (ROMFISH ? 1 : f.kind === 1 ? 1 : 0.85) * shadeMul(p);
-      if (ROMFISH && drawRomFish(f, f.lb, p.x, p.y, ang, f.depth, { speed: Math.hypot(f.vx || 0, f.vd || 0), alpha: fa, bottomFt: S.bottom, t: S.frame })) continue;
+      if (ROMFISH && drawRomFish(f, f.lb, p.x, p.y, ang, f.depth, { speed: Math.hypot(f.vx || 0, f.vd || 0), alpha: fa, bottomFt: S.bottom, t: S.frame })) { mouthLure(f, p.x, p.y, ang, f.depth); continue; }
       if (uwReady(SPECIES[f.sp].id) && drawUwFish(f, f.lb, p.x, p.y, ang, streakLen(f.lb, persp(f.d)), f.depth, f.water, f.turn, fa)) continue;   // sprite fish
       const st = streak(f.pose, f.side, ang, streakLen(f.lb, persp(f.d)), 'deep', f.sp, f.water, girthFor(f.lb));
       ctx.save(); ctx.globalAlpha = FADE[f.kind === 1 ? 1 : 0] * shadeMul(p);

@@ -8,6 +8,7 @@ let open = false, buf = '';
 export function feedPush(s, c = '#fff') { feed.push({ s: String(s).toUpperCase().slice(0, 60), c, t: performance.now() }); if (feed.length > 30) feed.shift(); }
 setCatchFeed(m => {
   if (m.t === 'chat') return feedPush(`${m.who}: ${m.text}`, '#c0e0ff');
+  if (m.t === 'escape') return feedPush(m.grew ? `THE MONSTER BROKE OFF ${m.who}. NOW ${m.lb.toFixed(1)} LB` : `THE MONSTER GOT AWAY FROM ${m.who}`, '#ff9040');
   if (m.id === state.profile?.id) return;
   feedPush(`${m.who} LANDED A ${m.lb.toFixed(1)} LB ${m.name}${m.monster ? '  MONSTER!' : ''}`, m.monster ? '#ff9040' : '#f0d060');
 });

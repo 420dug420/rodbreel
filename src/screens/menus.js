@@ -28,6 +28,11 @@ export const caughtScreen = {
     C = { fish, c, rank: 0, t: 0, pick: null, sel: 0, note: '' }; window.__caught = (window.__caught || 0) + 1;
     C.variant = variantFor(c.lb, `${c.at}:${c.lb}`);
     C.news = recordCatch(c);                                     // personal bests / guide / achievements (records.js)
+    if (c.title) C.news = [c.title, ...(C.news || [])];          // the lasting monster's name
+    if (c.lures && c.lures.length) {                             // lures it had in its mouth come back to whoever lands it
+      for (const l of c.lures) if (LURES[l.lure]) state.gainLure(LURES[l.lure].id);
+      C.got = 'GOT BACK: ' + c.lures.map(l => LURES[l.lure] ? LURES[l.lure].name : '?').join(', ').slice(0, 40);
+    }
     if (!isBass(c.sp)) { c.released = 1; release(c.at); C.note = 'RELEASED. ONLY BASS COUNT.'; }
     else if (state.kept().length > RULES.scoreFish) {            // livewell full: the player picks one to let go
       C.pick = state.kept(); C.sel = C.pick.length - 1;
@@ -55,6 +60,7 @@ export const caughtScreen = {
       text(`${sp.name}  ${C.c.lb.toFixed(1)} LBS${C.variant.startsWith('rare') ? '  RARE ' + C.variant.slice(5).toUpperCase() : ''}`, 36, 244, '#f0d060');
       if (C.news && C.news.length) text(C.news[0], 36, 258, '#fff');
       if (C.note) text(C.note, 36, 272, '#80c0ff');
+      else if (C.got && C.t % 240 < 120) text(C.got, 36, 272, '#ff9040');
       else if (C.rank) text(`#${C.rank} IN YOUR LIVEWELL`, 36, 272, '#80ff80');
       this.drawPick(); return;
     }
@@ -77,6 +83,7 @@ export const caughtScreen = {
     text(`${C.c.lb.toFixed(1)}LBS.`, W / 2 - 110, 232, '#f0d060');
     if (C.news && C.news.length) text(C.news[0], W / 2 - 110, 246, '#f0d060');
     if (C.note) text(C.note, W / 2 - 110, 260, '#80c0ff');
+    else if (C.got && C.t % 240 < 120) text(C.got, W / 2 - 110, 260, '#ff9040');
     else if (C.rank) text(`#${C.rank} IN YOUR LIVEWELL`, W / 2 - 110, 260, '#80ff80');
     this.drawPick();
   },

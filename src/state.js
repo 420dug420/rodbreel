@@ -32,6 +32,7 @@ export const state = {
   lureIdx: 4, color: 0,
   // 2 of each lure per tournament; a snapped line loses the lure (kept per tournament in localStorage)
   luresLeft(id) { const st = safeGet('bassgame.lures.' + this.tid) || {}; return st[id] ?? 2; },
+  gainLure(id) { const k = 'bassgame.lures.' + this.tid, st = safeGet(k) || {}; st[id] = (st[id] ?? 2) + 1; safeSet(k, st); },   // got one back from a fish's mouth
   loseLure(id) { const k = 'bassgame.lures.' + this.tid, st = safeGet(k) || {}; st[id] = Math.max(0, (st[id] ?? 2) - 1); safeSet(k, st); recordLureLost(this.tid); },
   // today's catches (server keeps the authoritative copy); best N shown as livewell
   catches: [],
